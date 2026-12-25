@@ -21,7 +21,7 @@ import {
   AsipRole,
   AsipTrustedResource,
 } from '../../types/asip';
-import { asipStore } from '../../services/asipStore';
+import { asipStore, FOLLOW_UP_OUTCOMES, matchesResource } from '../../services/asipStore';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../common/Modal';
 
@@ -65,14 +65,7 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
       resources.filter((r) => {
         if (!isFac && r.approvalStatus !== 'approved') return false;
         if (selectedCat !== 'All' && r.category !== selectedCat) return false;
-        if (
-          search.trim() &&
-          !r.title.toLowerCase().includes(search.toLowerCase()) &&
-          !r.description.toLowerCase().includes(search.toLowerCase())
-        ) {
-          return false;
-        }
-        return true;
+        return matchesResource(r, search);
       }),
     [resources, isFac, selectedCat, search]
   );
@@ -121,7 +114,7 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
               </span>
             </div>
             <h2 className="text-xl font-bold font-display">
-              Vetted Educational Resource Library &amp; Longitudinal Follow-Up
+              Trusted resources and mentoring follow-up
             </h2>
           </div>
 
@@ -134,6 +127,12 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
             <span>{isFac ? 'Add Approved Resource' : 'Suggest a Resource'}</span>
           </button>
         </div>
+
+        <p className="text-sm text-[var(--text-secondary)]">
+          Simulated library. Read the advice here without starting a chat. Learners and mentors can
+          suggest resources. Facilitators review, publish or archive them. Dream a Dream must control
+          real requests and personal data. Use fictional examples only.
+        </p>
 
         {showResourceForm && (
           <form onSubmit={handleAddOrSuggestResource} className="surface-panel rounded-2xl p-5 space-y-3 border-emerald-500/40 text-xs">
@@ -206,7 +205,8 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search trusted guides across Career guidance, Resume building, Scholarships..."
+              aria-label="Search trusted resources"
+            placeholder="Try interview, résumé or scholarships"
               className="w-full pl-9 pr-3 py-2 rounded-xl surface-inset text-xs focus:outline-none"
             />
           </div>
@@ -228,6 +228,9 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
           </div>
         </div>
 
+        {visibleResources.length === 0 && (
+          <p role="status">No matching resources. Try a shorter search or select All.</p>
+        )}
         {/* Resource Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visibleResources.map((res) => {
@@ -454,22 +457,26 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
                 {/* Record Follow-Up Check-in */}
                 {(isFac || isYp) && req.status !== 'resolved' && (
                   <div className="flex flex-col sm:flex-row gap-2 text-xs pt-2 border-t border-[var(--border-hairline)]">
-                    <input
-                      type="text"
-                      value={progressNoteDraft[req.id] || ''}
-                      onChange={(e) =>
-                        setProgressNoteDraft((prev) => ({ ...prev, [req.id]: e.target.value }))
-                      }
-                      placeholder={
-                        isFac
-                          ? 'Record follow-up check-in note or milestone...'
-                          : 'Share a brief progress update on how the guidance worked...'
-                      }
-                      className="flex-1 px-3 py-2 rounded-xl surface-inset focus:outline-none"
-                    />
+                    <label className="flex flex-1 min-w-0 flex-col gap-1">
+                      Simulated outcome or next step · No personal details
+                      <select
+                        className="min-w-0 px-3 py-2 rounded-xl surface-inset"
+                        value={progressNoteDraft[req.id] || ''}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          setProgressNoteDraft(prev => ({ ...prev, [req.id]: value }));
+                        }}
+                      >
+                        <option value="">Choose an outcome</option>
+                        {FOLLOW_UP_OUTCOMES.map(option => (
+                          <option key={option} value={option}>{option}</option>
+                        ))}
+                      </select>
+                    </label>
                     {isFac && (
                       <input
                         type="date"
+                        aria-label="Next follow-up date"
                         value={nextDateDraft[req.id] || req.followUpDate || ''}
                         onChange={(e) =>
                           setNextDateDraft((prev) => ({ ...prev, [req.id]: e.target.value }))
@@ -479,13 +486,15 @@ export const AsipResourcesFollowupModule: React.FC<AsipResourcesFollowupModulePr
                     )}
                     <button
                       type="button"
+                      disabled={!progressNoteDraft[req.id]}
                       onClick={() => {
-                        if (!progressNoteDraft[req.id]?.trim()) return;
-                        asipStore.recordFollowUpUpdate(req.id, {
-                          note: progressNoteDraft[req.id],
-                          nextFollowUpDate: nextDateDraft[req.id],
-                          authorRole: role,
-                        });
+                        const recorded = asipStore.recordSampleOutcome(
+                          req.id, progressNoteDraft[req.id], nextDateDraft[req.id]
+                        );
+                        if (!recorded) {
+                          toast.error('Choose an outcome for an open follow-up.');
+                          return;
+                        }
                         setProgressNoteDraft((prev) => ({ ...prev, [req.id]: '' }));
                         toast.success('Follow-up progress saved.');
                       }}
