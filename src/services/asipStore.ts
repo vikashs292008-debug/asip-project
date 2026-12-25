@@ -4,7 +4,7 @@
 // Persists across refreshes via localStorage without external network/DB writes.
 // ============================================================================
 
-import {
+import type {
   AsipAuditEntry,
   AsipDigestCategory,
   AsipDigestEdition,
@@ -19,6 +19,19 @@ import {
   AsipState,
   AsipTrustedResource,
 } from '../types/asip';
+
+export const FOLLOW_UP_OUTCOMES = [
+  'Practised one interview answer.',
+  'Updated one project description.',
+  'Next step: review the suggested guide.',
+  'Next step: ask the facilitator for more guidance.',
+] as const;
+
+export function matchesResource(resource: AsipTrustedResource, query: string) {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const text = normalize([resource.category, resource.title, resource.description].join(' '));
+  return normalize(query).trim().split(/\s+/).every(word => text.includes(word));
+}
 
 const ASIP_STORAGE_KEY = 'dreamconnect_asip_prototype_v1';
 
@@ -284,7 +297,7 @@ function buildInitialAsipState(): AsipState {
     {
       id: 'res-2',
       title: 'STAR Storytelling Sheet for First-Time Interviews',
-      description: 'Structured worksheet turning academic projects, club volunteering, and hackathons into calm 90-second answers.',
+      description: 'How do I answer a teamwork question? Use STAR. Set the scene, name the task, explain your action and finish with the result. Practise aloud for 90 seconds without naming anyone.',
       category: 'Interview preparation',
       fictionalSource: 'Aurora Career Lab (Fictional)',
       reviewDate: isoDaysAgo(9).slice(0, 10),
@@ -298,7 +311,7 @@ function buildInitialAsipState(): AsipState {
     {
       id: 'res-3',
       title: 'One-Page Clean Resume Template & Action Verb Bank',
-      description: 'Accessible single-column template avoiding ATS parsing traps and highlighting measurable outcomes.',
+      description: 'How do I describe a class project? Start with an action verb, name the tool and explain the result. Example: Built a booking form in React and fixed two validation errors.',
       category: 'Resume building',
       fictionalSource: 'Campus Writing Commons (Fictional)',
       reviewDate: isoDaysAgo(8).slice(0, 10),
@@ -312,7 +325,7 @@ function buildInitialAsipState(): AsipState {
     {
       id: 'res-4',
       title: 'Scholarship Readiness Checklist & Personal Statement Guide',
-      description: 'Step-by-step planner covering academic transcripts, authentic personal essays, and deadline buffers.',
+      description: 'Check eligibility first. List the required documents, draft one paragraph about your goals and plan a review two days before the deadline. Never upload documents to this demo.',
       category: 'Scholarships',
       fictionalSource: 'Sahara Youth Foundation (Fictional)',
       reviewDate: isoDaysAgo(14).slice(0, 10),
@@ -1269,6 +1282,20 @@ export class AsipSimulationStore {
       this.recordAudit('facilitator', 'ATTACHED_RESOURCE_TO_REQUEST', 'resource', resourceId, `Attached "${res.title}" to request "${req.title}".`);
       this.commit();
     }
+  }
+
+  public recordSampleOutcome(requestId: string, outcome: string, date?: string) {
+    const role = this.state.activeRole;
+    if (role !== 'young_person' && role !== 'facilitator') return false;
+    if (!FOLLOW_UP_OUTCOMES.some(option => option === outcome)) return false;
+    const request = this.getRequestsForRole(role).find(item => item.id === requestId);
+    if (!request || !['guidance_delivered', 'follow_up', 'reopened'].includes(request.status)) return false;
+    this.recordFollowUpUpdate(requestId, {
+      note: outcome,
+      authorRole: role,
+      nextFollowUpDate: role === 'facilitator' ? date : undefined,
+    });
+    return true;
   }
 
   public recordFollowUpUpdate(
