@@ -5,6 +5,8 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { BackgroundQualityProvider } from './context/BackgroundQualityContext';
+import { CallProvider } from './context/CallContext';
+import { GlobalCallOverlay } from './components/call/GlobalCallOverlay';
 import { AppShell } from './components/layout/AppShell';
 import { Footer } from './components/layout/Footer';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -69,8 +71,9 @@ export function App() {
           <div className="relative z-10 min-h-dvh flex flex-col">
             <AuthProvider>
               <ToastProvider>
-                <Router basename={import.meta.env.BASE_URL}>
-                  <AppShell>
+                <CallProvider>
+                  <Router basename={import.meta.env.BASE_URL}>
+                    <AppShell>
                     <main className="flex-1">
                       <Suspense fallback={<RouteSkeleton />}>
                         <Routes>
@@ -184,7 +187,9 @@ export function App() {
                 <Footer />
               </AppShell>
               <AICareerCopilot />
+              <GlobalCallOverlay />
             </Router>
+            </CallProvider>
           </ToastProvider>
         </AuthProvider>
       </div>

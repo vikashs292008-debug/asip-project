@@ -36,9 +36,9 @@ function buildOtpEmailHtml(params: {
   };
 
   const subtitles = {
-    verification: 'Please verify your email address to activate your AlumniConnect account.',
+    verification: 'Please verify your email address to activate your DreamConnect account.',
     password_reset: 'You requested a password reset. Use the code below to proceed.',
-    two_factor: 'Your 2FA login code for AlumniConnect is below.',
+    two_factor: 'Your 2FA login code for DreamConnect is below.',
   };
 
   const icons = {
@@ -53,7 +53,7 @@ function buildOtpEmailHtml(params: {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AlumniConnect Security Code</title>
+  <title>DreamConnect Security Code</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;padding:40px 16px;">
@@ -63,10 +63,10 @@ function buildOtpEmailHtml(params: {
 
           <!-- Header -->
           <tr>
-            <td style="background:linear-gradient(135deg,#1e1b4b 0%,#312e81 60%,#4338ca 100%);padding:32px 32px 28px;text-align:center;">
+            <td style="background:linear-gradient(135deg,#07110b 0%,#103c24 60%,#22c55e 100%);padding:32px 32px 28px;text-align:center;">
               <div style="display:inline-flex;align-items:center;gap:10px;margin-bottom:4px;">
                 <span style="font-size:28px;">${icons[purpose]}</span>
-                <span style="color:#ffffff;font-size:22px;font-weight:800;letter-spacing:-0.5px;">AlumniConnect</span>
+                <span style="color:#ffffff;font-size:22px;font-weight:800;letter-spacing:-0.5px;">DreamConnect</span>
               </div>
               <p style="color:#c7d2fe;margin:4px 0 0 0;font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:600;">
                 Atria Institute of Technology
@@ -107,7 +107,7 @@ function buildOtpEmailHtml(params: {
               <!-- Instructions -->
               <div style="background:#fafafa;border:1px solid #f1f5f9;border-radius:10px;padding:16px 20px;margin-bottom:24px;">
                 <p style="margin:0;font-size:13px;color:#475569;line-height:1.6;">
-                  <strong style="color:#0f172a;">📋 How to use:</strong> Enter this 6-digit code in the AlumniConnect app to ${
+                  <strong style="color:#0f172a;">📋 How to use:</strong> Enter this 6-digit code in the DreamConnect app to ${
                     purpose === 'verification' ? 'verify your email and activate your account' :
                     purpose === 'password_reset' ? 'reset your password' :
                     'confirm your identity and log in'
@@ -126,7 +126,7 @@ function buildOtpEmailHtml(params: {
           <tr>
             <td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:20px 32px;text-align:center;">
               <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.6;">
-                This is an automated security message from <strong style="color:#64748b;">AlumniConnect</strong> — the official ASIP platform of Atria Institute of Technology.<br/>
+                This is an automated security message from <strong style="color:#64748b;">DreamConnect</strong> — the official ASIP platform of Atria Institute of Technology.<br/>
                 © 2026 Atria Institute of Technology · <a href="#" style="color:#6366f1;text-decoration:none;">Privacy Policy</a>
               </p>
             </td>
@@ -155,9 +155,9 @@ class MailDispatcherService {
     purpose: 'verification' | 'password_reset' | 'two_factor' = 'verification'
   ): Promise<DispatchedEmail> {
     const subjectMap = {
-      verification: `${code} – Verify your AlumniConnect email`,
-      password_reset: `${code} – AlumniConnect password reset code`,
-      two_factor: `${code} – AlumniConnect 2FA login code`,
+      verification: `${code} – Verify your DreamConnect email`,
+      password_reset: `${code} – DreamConnect password reset code`,
+      two_factor: `${code} – DreamConnect 2FA login code`,
     };
 
     const dispatched: DispatchedEmail = {
@@ -175,7 +175,7 @@ class MailDispatcherService {
     };
 
     // Log dispatch status without exposing OTP in browser console
-    console.log(`[AlumniConnect Mailer] Dispatching ${purpose} email to ${to}...`);
+    console.log(`[DreamConnect Mailer] Dispatching ${purpose} email to ${to}...`);
 
     // Attempt to send via Gmail SMTP / Resend API through the server-side proxy
     try {
@@ -194,17 +194,17 @@ class MailDispatcherService {
         dispatched.realEmailSent = true;
         dispatched.forwardedTo = data.forwardedToTestInbox;
         console.log(
-          `[AlumniConnect Mailer] Email delivered via ${data.provider || 'smtp'} to ${to} (ID: ${data.id})`
+          `[DreamConnect Mailer] Email delivered via ${data.provider || 'smtp'} to ${to} (ID: ${data.id})`
         );
       } else {
         const err = await res.json() as any;
         console.warn(
-          `[AlumniConnect Mailer] Email API returned ${res.status}: ${err?.error || err?.message || 'Unknown error'}`
+          `[DreamConnect Mailer] Email API returned ${res.status}: ${err?.error || err?.message || 'Unknown error'}`
         );
       }
     } catch (err: any) {
       console.warn(
-        `[AlumniConnect Mailer] Could not reach /api/send-email (${err.message}). Ensure Vite dev server is running.`
+        `[DreamConnect Mailer] Could not reach /api/send-email (${err.message}). Ensure Vite dev server is running.`
       );
     }
 

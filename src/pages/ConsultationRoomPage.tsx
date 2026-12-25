@@ -31,6 +31,9 @@ export const ConsultationRoomPage: React.FC = () => {
   const [isMicOn, setIsMicOn] = useState(true);
   const [isCamOn, setIsCamOn] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const [activeTab, setActiveTab] = useState<'whiteboard' | 'scratchpad' | 'ai-summary'>('whiteboard');
   const [activeTool, setActiveTool] = useState<'pen' | 'rect' | 'circle' | 'arrow'>('pen');
   const [strokeColor, setStrokeColor] = useState<string>('#C7FF4A');
@@ -41,6 +44,76 @@ export const ConsultationRoomPage: React.FC = () => {
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
   const [aiSummary, setAiSummary] = useState<MeetingSummaryResult | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let acquired: MediaStream | null = null;
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true, video: true })
+        .then((stream) => {
+          if (!active) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          acquired = stream;
+          setLocalStream(stream);
+          setMediaNotice(null);
+        })
+        .catch(() => {
+          if (active) {
+            setIsCamOn(false);
+            setMediaNotice('Camera/mic permission unavailable in this preview. Grant device access to stream live video.');
+          }
+        });
+    }
+    return () => {
+      active = false;
+      acquired?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream, isCamOn]);
+
+  const handleToggleMic = () => {
+    const next = !isMicOn;
+    localStream?.getAudioTracks().forEach((t) => {
+      t.enabled = next;
+    });
+    setIsMicOn(next);
+  };
+
+  const handleToggleCam = () => {
+    const next = !isCamOn;
+    localStream?.getVideoTracks().forEach((t) => {
+      t.enabled = next;
+    });
+    setIsCamOn(next);
+  };
+
+  const handleToggleScreenShare = async () => {
+    if (isScreenSharing) {
+      setIsScreenSharing(false);
+      if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+      return;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) return;
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      if (localVideoRef.current) localVideoRef.current.srcObject = display;
+      setIsScreenSharing(true);
+      display.getVideoTracks()[0].onended = () => {
+        setIsScreenSharing(false);
+        if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+      };
+    } catch {
+      // user cancelled share
+    }
+  };
 
   const handleGenerateConsentedSummary = async () => {
     setSummaryError(null);
@@ -281,43 +354,33 @@ export const ConsultationRoomPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Video Feeds & Controls (5 Cols) */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Primary Feed: Mentor */}
-            <div className="relative aspect-video rounded-2xl bg-[#0C0C0C] border border-[#262626] overflow-hidden group shadow-lg">
-              <img
-                src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&auto=format&fit=crop&q=80"
-                alt="Alumni Mentor"
-                className="w-full h-full object-cover filter brightness-95"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-
-              {/* Feed overlay */}
-              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-xs font-medium text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    <span>{profile?.role === 'mentor' ? profile.full_name : 'Alumni Mentor'}</span>
-                    <span className="text-[10px] text-[#A1A1AA] font-mono">(Mentor)</span>
-                  </div>
+            {/* Primary Feed: Remote / Peer Studio Placeholder */}
+            <div className="relative aspect-video rounded-2xl bg-[#0C0C0C] border border-[#262626] overflow-hidden group shadow-lg flex items-center justify-center">
+              <div className="text-center space-y-2 p-4">
+                <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[#a5f3a8] flex items-center justify-center mx-auto font-bold text-lg">
+                  DC
                 </div>
-
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-xs text-white">
-                  <Volume2 className="w-3.5 h-3.5 text-[#C7FF4A] animate-pulse" />
-                  <div className="flex items-end gap-0.5 h-3">
-                    <span className="w-0.5 h-2 bg-[#C7FF4A] rounded-full" />
-                    <span className="w-0.5 h-3 bg-[#C7FF4A] rounded-full" />
-                    <span className="w-0.5 h-1.5 bg-[#C7FF4A] rounded-full" />
-                  </div>
-                </div>
+                <p className="text-xs font-semibold text-white">DreamConnect 1:1 Studio</p>
+                <p className="text-[11px] text-[#A1A1AA]">
+                  Start a direct Audio or Video Call from Network, Mentor Directory, or Messages to ring a peer live.
+                </p>
               </div>
+              {mediaNotice && (
+                <div className="absolute top-3 left-3 right-3 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-200 text-center">
+                  {mediaNotice}
+                </div>
+              )}
             </div>
 
-            {/* Secondary Feed: Student (User) */}
+            {/* Secondary Feed: Live Local Camera */}
             <div className="relative aspect-video rounded-2xl bg-[#0C0C0C] border border-[#262626] overflow-hidden group shadow-md">
-              {isCamOn ? (
-                <img
-                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&auto=format&fit=crop&q=80"
-                  alt="You"
-                  className="w-full h-full object-cover filter brightness-90"
+              {isCamOn || isScreenSharing ? (
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
                 />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center bg-[#141414] text-[#71717A]">
@@ -330,7 +393,7 @@ export const ConsultationRoomPage: React.FC = () => {
               <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
                 <div className="px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-xs font-medium text-white flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${isCamOn ? 'bg-emerald-400' : 'bg-red-400'}`} />
-                  <span>You ({profile?.full_name || user?.email?.split('@')[0] || 'Atria Student'})</span>
+                  <span>You ({profile?.full_name || user?.email?.split('@')[0] || 'DreamConnect Member'})</span>
                 </div>
 
                 {!isMicOn && (
@@ -344,7 +407,7 @@ export const ConsultationRoomPage: React.FC = () => {
             {/* Video Controls Dock */}
             <div className="flex items-center justify-center gap-3 p-3 rounded-2xl bg-[#0C0C0C] border border-[#262626]">
               <button
-                onClick={() => setIsMicOn(!isMicOn)}
+                onClick={handleToggleMic}
                 className={`p-3 rounded-xl border transition-all ${
                   isMicOn
                     ? 'bg-[#141414] border-[#262626] text-white hover:border-[#C7FF4A]/40'
@@ -356,7 +419,7 @@ export const ConsultationRoomPage: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setIsCamOn(!isCamOn)}
+                onClick={handleToggleCam}
                 className={`p-3 rounded-xl border transition-all ${
                   isCamOn
                     ? 'bg-[#141414] border-[#262626] text-white hover:border-[#C7FF4A]/40'
@@ -368,7 +431,7 @@ export const ConsultationRoomPage: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setIsScreenSharing(!isScreenSharing)}
+                onClick={() => void handleToggleScreenShare()}
                 className={`p-3 rounded-xl border transition-all ${
                   isScreenSharing
                     ? 'bg-[#C7FF4A] text-black border-[#C7FF4A]'

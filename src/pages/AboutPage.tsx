@@ -21,7 +21,7 @@ export const AboutPage: React.FC = () => {
             <span>Atria Institute of Technology • Team TECH VORTEX</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-            About <span className="text-[#C7FF4A]">AlumniConnect</span>
+            About <span className="text-[#C7FF4A]">DreamConnect</span>
           </h1>
           <p className="text-base sm:text-lg text-[#A1A1AA] max-w-2xl mx-auto">
             A next-generation career ecosystem engineered to bridge academic rigor at Atria with global technology leadership.
@@ -45,7 +45,7 @@ export const AboutPage: React.FC = () => {
             </div>
             <h2 className="text-xl font-bold text-white mb-2">TECH VORTEX Vision</h2>
             <p className="text-sm text-[#A1A1AA] leading-relaxed">
-              Built at Atria Institute of Technology, AlumniConnect 2.0 integrates live OpenAI career coaching, ATS resume optimization, interactive consultation rooms, and verifiable security powered by Supabase and Gmail SMTP.
+              Built at Atria Institute of Technology, DreamConnect integrates live OpenAI career coaching, ATS resume optimization, interactive consultation rooms, and verifiable security powered by Supabase and Gmail SMTP.
             </p>
           </div>
         </div>

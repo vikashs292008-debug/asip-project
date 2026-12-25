@@ -100,8 +100,8 @@ export const SettingsPage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: targetEmail,
-          subject: 'Atria AlumniConnect – Mail Delivery Verified',
-          html: `<div style="font-family:sans-serif;padding:20px;background:#0C0C0C;color:#F5F5F5;"><div style="max-width:480px;margin:0 auto;background:#141414;border-radius:12px;padding:24px;border:1px solid #262626;"><h2 style="color:#C7FF4A;margin:0 0 12px;">Gmail SMTP Delivery Verified</h2><p style="color:#A1A1AA;font-size:14px;">Your AlumniConnect account mail delivery is live and operational.</p></div></div>`,
+          subject: 'DreamConnect – Mail Delivery Verified',
+          html: `<div style="font-family:sans-serif;padding:20px;background:#0C0C0C;color:#F5F5F5;"><div style="max-width:480px;margin:0 auto;background:#141414;border-radius:12px;padding:24px;border:1px solid #262626;"><h2 style="color:#C7FF4A;margin:0 0 12px;">Gmail SMTP Delivery Verified</h2><p style="color:#A1A1AA;font-size:14px;">Your DreamConnect account mail delivery is live and operational.</p></div></div>`,
         }),
       });
       const data = (await res.json()) as any;

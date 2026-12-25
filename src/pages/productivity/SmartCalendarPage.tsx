@@ -115,7 +115,7 @@ export const SmartCalendarPage: React.FC = () => {
 
   // Export iCalendar (.ics)
   const handleExportICS = () => {
-    let icsContent = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Atria Institute of Technology//AlumniConnect 2.0//EN\n";
+    let icsContent = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Atria Institute of Technology//DreamConnect//EN\n";
     eventsList.forEach((ev) => {
       const dateClean = ev.date.replace(/-/g, '');
       icsContent += `BEGIN:VEVENT\nSUMMARY:${ev.title}\nDTSTART:${dateClean}T090000Z\nDTEND:${dateClean}T100000Z\nLOCATION:${ev.location || 'Atria Institute'}\nEND:VEVENT\n`;

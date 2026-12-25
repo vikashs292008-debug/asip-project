@@ -185,7 +185,7 @@ export const AdminDashboard: React.FC = () => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(demoStore.exportToJson());
     const link = document.createElement('a');
     link.setAttribute('href', dataStr);
-    link.setAttribute('download', `alumniconnect_database_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    link.setAttribute('download', `dreamconnect_database_backup_${new Date().toISOString().slice(0, 10)}.json`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -340,7 +340,7 @@ export const AdminDashboard: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `alumniconnect_asip_report_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `dreamconnect_asip_report_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1096,7 +1096,7 @@ export const AdminDashboard: React.FC = () => {
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                    <span className="ml-2 font-sans text-[11px] text-[#71717A]">diagnostics-console@alumniconnect:~$ pg_verify_cluster</span>
+                    <span className="ml-2 font-sans text-[11px] text-[#71717A]">diagnostics-console@dreamconnect:~$ pg_verify_cluster</span>
                   </span>
                   <span className="text-[11px] text-[#A1A1AA]">PostgreSQL 16.3 CLI</span>
                 </div>

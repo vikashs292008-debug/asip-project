@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Building2,
   GraduationCap,
@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   UserPlus,
   MessageSquare,
+  Phone,
+  Video,
   Calendar,
   Share2,
   FileText,
@@ -22,6 +24,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCall } from '../context/CallContext';
 import { demoStore } from '../services/demoStore';
 import { useToast } from '../context/ToastContext';
 import { Badge } from '../components/common/Badge';
@@ -30,7 +33,9 @@ import { Modal } from '../components/common/Modal';
 
 export const PublicProfilePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user, profile: authProfile } = useAuth();
+  const navigate = useNavigate();
+  const { user, profile: authProfile, role } = useAuth();
+  const { startCall } = useCall();
   const toast = useToast();
 
   const [, setStoreTick] = useState(0);
@@ -173,13 +178,38 @@ export const PublicProfilePage: React.FC = () => {
                       </span>
                     </button>
 
-                    <Link
-                      to="/student/messages"
-                      className="px-4 py-2 rounded-full text-xs font-bold bg-[#0C0C0C] border border-[#262626] dark:border-slate-700 text-[#D4D4D8] dark:text-slate-200 hover:bg-[#141414] flex items-center gap-1.5 shadow-xs transition-colors"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const myId = authProfile?.id || user?.id;
+                        if (!myId) return;
+                        const conv = demoStore.getOrCreateConversation(myId, targetProfile.id);
+                        const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
+                        navigate(`${base}?conv=${conv.id}&peer=${targetProfile.id}`);
+                      }}
+                      className="px-4 py-2 rounded-full text-xs font-bold bg-[#0C0C0C] border border-[#262626] dark:border-slate-700 text-[#D4D4D8] dark:text-slate-200 hover:bg-[#141414] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                     >
                       <MessageSquare className="w-4 h-4" />
                       <span>Message</span>
-                    </Link>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void startCall(targetProfile, 'audio')}
+                      className="px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>Call</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void startCall(targetProfile, 'video')}
+                      className="px-3.5 py-2 rounded-full text-xs font-bold bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Video className="w-4 h-4" />
+                      <span>Video Call</span>
+                    </button>
 
                     {targetMentor && (
                       <Link

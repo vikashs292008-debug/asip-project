@@ -103,7 +103,7 @@ export const SignupPage: React.FC = () => {
       setErrorMsg(res.error);
     } else if (res.emailVerificationRequired === false) {
       setStep('success');
-      toast.celebrate(`Welcome to Atria Community, ${fullName}! Your account is active.`);
+      toast.celebrate(`Welcome to DreamConnect, ${fullName}! Your account is active.`);
       setTimeout(() => {
         navigate(
           role === 'admin'
@@ -139,7 +139,7 @@ export const SignupPage: React.FC = () => {
       const res = await verifyOtp(email, cleanCode);
       if (res.success) {
         setStep('success');
-        toast.celebrate('Email verified successfully! Welcome to AlumniConnect.');
+        toast.celebrate('Email verified successfully! Welcome to DreamConnect.');
         setTimeout(() => {
           if (role === 'admin') navigate('/admin/dashboard');
           else if (role === 'mentor') navigate('/mentor/dashboard');
@@ -180,7 +180,7 @@ export const SignupPage: React.FC = () => {
           <div className="w-8 h-8 rounded-lg bg-[#C7FF4A] flex items-center justify-center text-[#09090B] shadow-[0_1px_10px_rgba(199,255,74,0.2)]">
             <GraduationCap className="w-4 h-4" />
           </div>
-          <span className="text-xl font-extrabold text-white tracking-tight font-display">AlumniConnect</span>
+          <span className="text-xl font-extrabold text-white tracking-tight font-display">DreamConnect</span>
         </Link>
         <h2 className="text-xl font-bold text-white tracking-tight font-display">
           {step === 'otp' ? 'Verify Your Email Address' : 'Create Your Account'}
@@ -518,7 +518,7 @@ export const SignupPage: React.FC = () => {
               </div>
               <h3 className="text-xl font-bold text-white">Email Verified &amp; Account Activated!</h3>
               <p className="text-xs text-[#A1A1AA] max-w-sm mx-auto leading-relaxed font-sans">
-                Welcome to AlumniConnect. Initializing your custom ASIP profile and redirecting you now...
+                Welcome to DreamConnect. Initializing your custom ASIP profile and redirecting you now...
               </p>
             </div>
           )}

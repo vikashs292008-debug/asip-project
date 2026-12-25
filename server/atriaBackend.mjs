@@ -267,7 +267,7 @@ async function dispatchEmailMessage(cfg, { to, subject, html }) {
       });
 
       const info = await transporter.sendMail({
-        from: `"Atria Community 2.0" <${cleanUser}>`,
+        from: `"DreamConnect" <${cleanUser}>`,
         to,
         subject,
         html,
@@ -630,7 +630,7 @@ export async function handleAiTask(task, body, env = process.env) {
     const wordCount = solutionNotes.split(/\s+/).length;
 
     const aiEval = await callSmartJson(
-      `You are a Principal Engineering Interviewer evaluating an Atria Community student in a ${interviewType} round. Return JSON: { "overallScore": 1-100, "rating": 1-5, "communicationScore": string, "technicalDepthScore": 1-100, "problemSolvingScore": 1-100, "strengths": string[], "areasForImprovement": string[], "summaryFeedback": string }.`,
+      `You are a Principal Engineering Interviewer evaluating a DreamConnect student in a ${interviewType} round. Return JSON: { "overallScore": 1-100, "rating": 1-5, "communicationScore": string, "technicalDepthScore": 1-100, "problemSolvingScore": 1-100, "strengths": string[], "areasForImprovement": string[], "summaryFeedback": string }.`,
       `Question: ${questionTitle}\nCandidate Answer:\n${solutionNotes}`,
       cfg
     );
@@ -797,7 +797,7 @@ export async function handleAiTask(task, body, env = process.env) {
       .filter(Boolean)
       .join('\n');
 
-    const sys = `You are the Atria Community 2.0 Career & Engineering Copilot. Provide concise, truthful, practical advice based only on the user's real workspace context and question.${langNote}${
+    const sys = `You are the DreamConnect Career & Engineering Copilot. Provide concise, truthful, practical advice based only on the user's real workspace context and question.${langNote}${
       ctxSummary ? `\n\n[Workspace Context]\n${ctxSummary}` : ''
     }\nActive Mode: ${mode}`;
 
@@ -930,10 +930,10 @@ export async function handleSend2faOtp(req, body, env = process.env) {
     purpose === 'signup'
       ? 'Verify your email address & activate your account'
       : 'Complete your 2FA sign-in verification';
-  const subject = `${code} — Atria Community 2.0 Verification Code`;
+  const subject = `${code} — DreamConnect Verification Code`;
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#09090B;color:#F5F5F5;border:1px solid #27272A;border-radius:14px;">
-      <h2 style="color:#C7FF4A;margin:0 0 8px;">Atria Community 2.0</h2>
+      <h2 style="color:#a5f3a8;margin:0 0 8px;">DreamConnect</h2>
       <p style="color:#A1A1AA;font-size:14px;margin:0 0 18px;">${actionLabel} using the 6-digit security code below (valid for 10 minutes):</p>
       <div style="background:#141414;border:1px solid #C7FF4A;border-radius:12px;padding:18px;text-align:center;margin:0 0 18px;">
         <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:800;letter-spacing:10px;color:#C7FF4A;">${code}</span>

@@ -195,7 +195,7 @@ export const FeaturesPage: React.FC = () => {
         <div className="text-center space-y-3 max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141414] dark:bg-indigo-950/60 border border-[#C7FF4A]/30 dark:border-indigo-800 text-xs font-bold text-[#C7FF4A] dark:text-indigo-300">
             <Sparkles className="w-3.5 h-3.5 text-[#C7FF4A] dark:text-indigo-400" />
-            <span>AlumniConnect Enterprise Platform Capabilities</span>
+            <span>DreamConnect Enterprise Platform Capabilities</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white dark:text-white">
             Complete Platform Features Directory

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MessageSquare, Bell, Sparkles } from 'lucide-react';
 import { MessagesPage } from '../MessagesPage';
@@ -14,6 +14,11 @@ export const MessagesHubPage: React.FC<{ initialTab?: MessagesTab }> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const activeTab = (searchParams.get('tab') as MessagesTab) || initialTab;
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    return demoStore.subscribe(() => setTick((t) => t + 1));
+  }, []);
 
   const unreadNotifs = user
     ? demoStore.getState().notifications.filter((n) => n.recipient_id === user.id && !n.read_at).length

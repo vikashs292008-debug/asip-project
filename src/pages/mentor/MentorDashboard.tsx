@@ -32,6 +32,7 @@ import { Modal } from '../../components/common/Modal';
 import { EmptyState } from '../../components/common/EmptyState';
 import { VideoCallRoomModal } from '../../components/mentorship/VideoCallRoomModal';
 import { useAuth } from '../../context/AuthContext';
+import { useCall } from '../../context/CallContext';
 import { useToast } from '../../context/ToastContext';
 import { demoStore } from '../../services/demoStore';
 import { createGoogleCalendarUrl } from '../../utils/calendar';
@@ -40,6 +41,7 @@ type DashboardTab = 'overview' | 'requests' | 'sessions' | 'availability' | 'fee
 
 export const MentorDashboard: React.FC = () => {
   const { user, profile, mentorProfile, updateMentorProfile } = useAuth();
+  const { startCall } = useCall();
   const navigate = useNavigate();
   const toast = useToast();
   const [refreshTick, setRefreshTick] = useState(0);
@@ -89,7 +91,7 @@ export const MentorDashboard: React.FC = () => {
     d.setMinutes(0, 0, 0);
     return d.toISOString().slice(0, 16);
   });
-  const [programLocation, setProgramLocation] = useState('Virtual Live Room • Atria AlumniConnect');
+  const [programLocation, setProgramLocation] = useState('Virtual Live Room • DreamConnect');
   const [programBroadcastPost, setProgramBroadcastPost] = useState(true);
 
   const handleAddStudentToCohort = (e: React.FormEvent) => {
@@ -945,14 +947,26 @@ export const MentorDashboard: React.FC = () => {
                               type="button"
                               onClick={() => {
                                 if (!user) return;
-                                demoStore.getOrCreateConversation(req.student_id, user.id);
-                                navigate('/mentor/messages');
+                                const conv = demoStore.getOrCreateConversation(req.student_id, user.id);
+                                navigate(`/mentor/messages?conv=${conv.id}&peer=${req.student_id}`);
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-[#262626] text-[11px] font-semibold text-[#22D3EE] flex items-center gap-1 cursor-pointer"
                               title="Direct message student"
                             >
                               <MessageSquare className="w-3.5 h-3.5" />
                               <span>Chat</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const sp = state.profiles.find((p) => p.id === req.student_id);
+                                if (sp) void startCall(sp, 'video');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-emerald-500/40 text-[11px] font-semibold text-emerald-400 flex items-center gap-1 cursor-pointer"
+                              title="Start live WebRTC video call"
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                              <span>Call</span>
                             </button>
                             <button
                               type="button"

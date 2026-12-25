@@ -2027,6 +2027,50 @@ const INITIAL_STATE: AppState = {
 class DemoStore {
   private state: AppState;
   private listeners: (() => void)[] = [];
+  private lastCloudSyncAt = 0;
+  private activeSyncUserId?: string;
+
+  private isLegacySeedId(id: string): boolean {
+    return (
+      id.startsWith('00000000-0000-0000-0000-0000000000') ||
+      id.startsWith('10000000-0000-0000-0000-0000000000') ||
+      id.startsWith('20000000-0000-0000-0000-0000000000') ||
+      id.startsWith('70000000-0000-0000-0000-0000000000') ||
+      id.startsWith('80000000-0000-0000-0000-0000000000') ||
+      id.startsWith('99999999-0000-0000-0000-0000000000')
+    );
+  }
+
+  private sanitizeProfiles(list: Profile[]): Profile[] {
+    return (list || []).filter(
+      (rp) =>
+        Boolean(rp?.id) &&
+        !this.isLegacySeedId(rp.id) &&
+        !String(rp.email || '').endsWith('@alumni.atria.edu') &&
+        !String(rp.email || '').includes('.archived.') &&
+        (rp.account_status || 'active') === 'active'
+    );
+  }
+
+  private pruneOrphansByActiveProfiles(allowedIds: Set<string>) {
+    this.state.mentorProfiles = (this.state.mentorProfiles || []).filter(
+      (m) => allowedIds.has(m.profile_id) && !this.isLegacySeedId(m.profile_id)
+    );
+    this.state.connections = (this.state.connections || []).filter(
+      (c) => allowedIds.has(c.requester_id) && allowedIds.has(c.receiver_id)
+    );
+    this.state.conversations = (this.state.conversations || []).filter(
+      (c) => allowedIds.has(c.student_id) && allowedIds.has(c.mentor_id)
+    );
+    const activeConvIds = new Set(this.state.conversations.map((c) => c.id));
+    this.state.messages = (this.state.messages || []).filter((m) => activeConvIds.has(m.conversation_id));
+    this.state.requests = (this.state.requests || []).filter(
+      (r) => allowedIds.has(r.student_id) && allowedIds.has(r.mentor_id)
+    );
+    this.state.sessions = (this.state.sessions || []).filter(
+      (s) => allowedIds.has(s.student_id) && allowedIds.has(s.mentor_id)
+    );
+  }
 
   constructor() {
     if (typeof localStorage !== 'undefined') {
@@ -2049,6 +2093,14 @@ class DemoStore {
             skillEndorsements: parsed.skillEndorsements || {},
             gamification: parsed.gamification || {},
           };
+          // Immediately remove archived/deleted/legacy contacts from cached snapshot
+          if (!supabaseService.isConnected()) {
+            this.state.profiles = this.state.profiles || [];
+          } else {
+            this.state.profiles = this.sanitizeProfiles(this.state.profiles);
+            const allowedIds = new Set(this.state.profiles.map((p) => p.id));
+            this.pruneOrphansByActiveProfiles(allowedIds);
+          }
         } catch {
           this.state = JSON.parse(JSON.stringify(EMPTY_STATE));
         }
@@ -2065,11 +2117,24 @@ class DemoStore {
       this.state = JSON.parse(JSON.stringify(EMPTY_STATE));
     }
 
-    // Auto-sync live records with Supabase in background
-    if (typeof window !== 'undefined') {
+    // Auto-sync live records with Supabase on boot, tab focus, and real-time profile updates
+    if (typeof window !== 'undefined' && supabaseService.isConnected()) {
       setTimeout(() => {
-        void this.syncWithSupabase();
-      }, 300);
+        void this.syncWithSupabase(this.activeSyncUserId);
+      }, 250);
+
+      window.addEventListener('focus', () => {
+        void this.syncIfStale(this.activeSyncUserId, 8000);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          void this.syncIfStale(this.activeSyncUserId, 8000);
+        }
+      });
+
+      supabaseService.subscribeToProfileChanges(() => {
+        void this.syncWithSupabase(this.activeSyncUserId);
+      });
     }
   }
 
@@ -2196,7 +2261,7 @@ class DemoStore {
           : data.role === 'admin'
           ? 'ASIP Administrator & Academic Coordinator'
           : `Student @ Atria (${data.department})`,
-      bio: 'Enthusiastic member of the AlumniConnect network.',
+      bio: 'Enthusiastic member of the DreamConnect network.',
       profile_visibility: 'public',
       profile_completion: 75,
       account_status: 'active',
@@ -2518,8 +2583,21 @@ class DemoStore {
     this.state.profiles = this.state.profiles.filter((p) => p.id !== userId);
     this.state.mentorProfiles = this.state.mentorProfiles.filter((m) => m.profile_id !== userId);
     this.state.credentials = this.state.credentials.filter((c) => c.userId !== userId);
+    this.state.connections = (this.state.connections || []).filter(
+      (c) => c.requester_id !== userId && c.receiver_id !== userId
+    );
+    const removedConvIds = new Set(
+      this.state.conversations
+        .filter((c) => c.student_id === userId || c.mentor_id === userId)
+        .map((c) => c.id)
+    );
+    this.state.conversations = this.state.conversations.filter((c) => !removedConvIds.has(c.id));
+    this.state.messages = this.state.messages.filter(
+      (m) => !removedConvIds.has(m.conversation_id) && m.sender_id !== userId
+    );
     this.state.requests = this.state.requests.filter((r) => r.student_id !== userId && r.mentor_id !== userId);
     this.state.sessions = this.state.sessions.filter((s) => s.student_id !== userId && s.mentor_id !== userId);
+    this.state.notifications = this.state.notifications.filter((n) => n.recipient_id !== userId);
     void supabaseService.deleteUser(userId);
     this.logAudit('admin', 'DELETE_USER', 'user', { deletedUserId: userId });
     this.persist();
@@ -2883,6 +2961,28 @@ class DemoStore {
   }
 
   // --- Messages ---
+  private buildDeterministicDirectConvId(userA: string, userB: string): string {
+    const [a, b] = [userA, userB].sort();
+    const input = `dreamconnect-dm:${a}:${b}`;
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    let h3 = 0x9e3779b9;
+    let h4 = 0x85ebca6b;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761) >>> 0;
+      h2 = Math.imul(h2 ^ ch, 1597334677) >>> 0;
+      h3 = Math.imul(h3 ^ (ch * 31), 2246822519) >>> 0;
+      h4 = Math.imul(h4 ^ (ch * 17), 3266489917) >>> 0;
+    }
+    const hex = (n: number) => n.toString(16).padStart(8, '0');
+    const s1 = hex(h1);
+    const s2 = hex(h2);
+    const s3 = hex(h3);
+    const s4 = hex(h4);
+    return `${s1}-${s2.slice(0, 4)}-4${s2.slice(5, 8)}-a${s3.slice(1, 4)}-${s3.slice(4, 8)}${s4}`;
+  }
+
   public getOrCreateConversation(studentId: string, mentorId: string): Conversation {
     const existing = this.state.conversations.find(
       (c) =>
@@ -2893,7 +2993,7 @@ class DemoStore {
       return existing;
     }
     const newConv: Conversation = {
-      id: crypto.randomUUID(),
+      id: this.buildDeterministicDirectConvId(studentId, mentorId),
       mentorship_request_id: '',
       student_id: studentId,
       mentor_id: mentorId,
@@ -2906,9 +3006,71 @@ class DemoStore {
     return newConv;
   }
 
+  public receiveExternalMessage(raw: any): Message | null {
+    if (!raw || !raw.conversation_id || !raw.sender_id) return null;
+    const bodyText = String(raw.body ?? raw.content ?? '').trim();
+    if (!bodyText) return null;
+    const msgId = String(raw.id || `msg-${Date.now()}`);
+    if (this.state.messages.some((m) => m.id === msgId)) {
+      return null;
+    }
+
+    const msg: Message = {
+      id: msgId,
+      conversation_id: raw.conversation_id,
+      sender_id: raw.sender_id,
+      body: bodyText,
+      read_at: raw.read_at,
+      created_at: raw.created_at || new Date().toISOString(),
+    };
+
+    if (
+      raw.conversation &&
+      !this.state.conversations.some((c) => c.id === raw.conversation.id)
+    ) {
+      this.state.conversations.unshift({
+        id: raw.conversation.id,
+        mentorship_request_id: raw.conversation.mentorship_request_id || '',
+        student_id: raw.conversation.student_id,
+        mentor_id: raw.conversation.mentor_id,
+        last_message_at: msg.created_at,
+        created_at: raw.conversation.created_at || msg.created_at,
+      });
+    } else if (!this.state.conversations.some((c) => c.id === raw.conversation_id) && raw.recipient_id) {
+      this.state.conversations.unshift({
+        id: raw.conversation_id,
+        mentorship_request_id: '',
+        student_id: raw.sender_id,
+        mentor_id: raw.recipient_id,
+        last_message_at: msg.created_at,
+        created_at: msg.created_at,
+      });
+    }
+
+    const conv = this.state.conversations.find((c) => c.id === raw.conversation_id);
+    if (conv) {
+      conv.last_message_at = msg.created_at;
+    }
+
+    this.state.messages.push(msg);
+    this.state.messages.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    this.persist();
+    return msg;
+  }
+
+  public async syncConversationMessages(conversationId: string) {
+    if (!supabaseService.isConnected()) return;
+    const remoteMsgs = await supabaseService.getMessages(conversationId);
+    if (remoteMsgs.length > 0) {
+      this.state.messages = this.mergeById(this.state.messages, remoteMsgs);
+      this.state.messages.sort((a, b) => a.created_at.localeCompare(b.created_at));
+      this.persist();
+    }
+  }
+
   public sendMessage(conversationId: string, senderId: string, body: string) {
     const msg: Message = {
-      id: 'msg-' + Date.now(),
+      id: crypto.randomUUID(),
       conversation_id: conversationId,
       sender_id: senderId,
       body,
@@ -2930,12 +3092,15 @@ class DemoStore {
         related_entity_id: conversationId,
       });
 
-      // Sync to Supabase in background
+      // Ensure conversation exists in Supabase BEFORE inserting message + broadcast live
       void supabaseService.sendMessage({
+        id: msg.id,
         conversation_id: conversationId,
         sender_id: senderId,
         recipient_id: recipientId,
         content: body,
+        created_at: msg.created_at,
+        conversation: conv,
       });
     }
 
@@ -3490,48 +3655,51 @@ class DemoStore {
     await this.syncWithSupabase(activeUserId);
   }
 
+  public async syncIfStale(activeUserId?: string, minIntervalMs = 8000) {
+    const uid = activeUserId || this.activeSyncUserId;
+    if (Date.now() - this.lastCloudSyncAt < minIntervalMs) return;
+    await this.syncWithSupabase(uid);
+  }
+
   public async syncWithSupabase(activeUserId?: string) {
     if (!supabaseService.isConnected()) return;
+    if (activeUserId) {
+      this.activeSyncUserId = activeUserId;
+    }
+    this.lastCloudSyncAt = Date.now();
     try {
-      const isLegacySeedId = (id: string) =>
-        id.startsWith('00000000-0000-0000-0000-0000000000') ||
-        id.startsWith('10000000-0000-0000-0000-0000000000') ||
-        id.startsWith('20000000-0000-0000-0000-0000000000') ||
-        id.startsWith('70000000-0000-0000-0000-0000000000') ||
-        id.startsWith('80000000-0000-0000-0000-0000000000') ||
-        id.startsWith('99999999-0000-0000-0000-0000000000');
-
       const snapshot = await supabaseService.fetchCloudSnapshot();
       if (snapshot) {
         if (snapshot.profiles.ok) {
-          this.state.profiles = snapshot.profiles.rows.filter(
-            (rp) =>
-              !isLegacySeedId(rp.id) &&
-              !String(rp.email || '').endsWith('@alumni.atria.edu') &&
-              !String(rp.email || '').includes('.archived.')
-          );
+          this.state.profiles = this.sanitizeProfiles(snapshot.profiles.rows);
+          const allowedIds = new Set(this.state.profiles.map((p) => p.id));
+          this.pruneOrphansByActiveProfiles(allowedIds);
         }
 
         if (snapshot.mentors.ok) {
+          const allowedIds = new Set(this.state.profiles.map((p) => p.id));
           this.state.mentorProfiles = snapshot.mentors.rows
             .map((rm) => rm.mentor_profiles)
-            .filter((mp): mp is MentorProfile => Boolean(mp) && !isLegacySeedId(mp.profile_id));
+            .filter(
+              (mp): mp is MentorProfile =>
+                Boolean(mp) && !this.isLegacySeedId(mp.profile_id) && allowedIds.has(mp.profile_id)
+            );
         }
 
         if (snapshot.posts.ok) {
-          this.state.posts = snapshot.posts.rows.filter((rPost) => !isLegacySeedId(rPost.id));
+          this.state.posts = snapshot.posts.rows.filter((rPost) => !this.isLegacySeedId(rPost.id));
         }
 
         if (snapshot.opportunities.ok) {
-          this.state.opportunities = snapshot.opportunities.rows.filter((ro) => !isLegacySeedId(ro.id));
+          this.state.opportunities = snapshot.opportunities.rows.filter((ro) => !this.isLegacySeedId(ro.id));
         }
 
         if (snapshot.events.ok) {
-          this.state.events = snapshot.events.rows.filter((re) => !isLegacySeedId(re.id));
+          this.state.events = snapshot.events.rows.filter((re) => !this.isLegacySeedId(re.id));
         }
 
         if (snapshot.feedback.ok) {
-          this.state.feedback = snapshot.feedback.rows.filter((rf) => !isLegacySeedId(rf.id));
+          this.state.feedback = snapshot.feedback.rows.filter((rf) => !this.isLegacySeedId(rf.id));
         }
 
         if (snapshot.projects.ok) {
@@ -3708,7 +3876,7 @@ class DemoStore {
       recipient_id: receiverId,
       type: 'connection_request',
       title: 'New Connection Request 🤝',
-      body: `${requester?.full_name || 'An Atria alum'} invited you to connect on AlumniConnect.`,
+      body: `${requester?.full_name || 'An Atria alum'} invited you to connect on DreamConnect.`,
       related_entity_type: 'connection',
       related_entity_id: conn.id,
     });
@@ -4209,7 +4377,7 @@ class DemoStore {
         recipient_id: userId,
         type: 'level_up',
         title: `Leveled Up! Level ${newLevel} Reached`,
-        body: `Congratulations! You unlocked Level ${newLevel} on AlumniConnect (${reason || 'Productivity milestone'}).`,
+        body: `Congratulations! You unlocked Level ${newLevel} on DreamConnect (${reason || 'Productivity milestone'}).`,
       });
     }
     prof.weekly_productivity_score = Math.min(100, Math.round(prof.total_xp / 10));

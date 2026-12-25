@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
   Filter,
@@ -12,16 +12,27 @@ import {
   Clock,
   Users,
   Video,
+  MessageSquare,
+  Phone,
 } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
 import { useAuth } from '../context/AuthContext';
+import { useCall } from '../context/CallContext';
 import { demoStore } from '../services/demoStore';
 import { calculateMentorRecommendations } from '../services/recommendationEngine';
 
 export const MentorDirectoryPage: React.FC = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, role } = useAuth();
+  const { startCall } = useCall();
+  const navigate = useNavigate();
+  const [, setStoreTick] = useState(0);
+
+  useEffect(() => {
+    void demoStore.syncIfStale(user?.id, 3000);
+    return demoStore.subscribe(() => setStoreTick((t) => t + 1));
+  }, [user?.id]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState<string>('all');
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
@@ -371,27 +382,60 @@ export const MentorDirectoryPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-[#1C1C1C]">
-                    <Link to={`/mentors/${p.id}`} className="w-full">
-                      <Button variant="outline" size="sm" className="w-full text-xs">
-                        View Profile
+                  <div className="space-y-2 pt-3 border-t border-[#1C1C1C]">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Link to={`/mentors/${p.id}`} className="w-full">
+                        <Button variant="outline" size="sm" className="w-full text-xs">
+                          View Profile
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="w-full text-xs"
+                        onClick={() =>
+                          handleOpenRequest({
+                            id: p.id,
+                            name: p.full_name,
+                            company: m.current_company,
+                            topics: m.mentoring_topics,
+                          })
+                        }
+                      >
+                        Book Session
                       </Button>
-                    </Link>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="w-full text-xs"
-                      onClick={() =>
-                        handleOpenRequest({
-                          id: p.id,
-                          name: p.full_name,
-                          company: m.current_company,
-                          topics: m.mentoring_topics,
-                        })
-                      }
-                    >
-                      Book Session
-                    </Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) return;
+                          const conv = demoStore.getOrCreateConversation(user.id, p.id);
+                          const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
+                          navigate(`${base}?conv=${conv.id}&peer=${p.id}`);
+                        }}
+                        className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-[#22c55e] text-[11px] font-semibold text-[#a5f3a8] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <MessageSquare className="w-3 h-3" />
+                        <span>Chat</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void startCall(p, 'audio')}
+                        className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-emerald-500 text-[11px] font-semibold text-emerald-400 flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Phone className="w-3 h-3" />
+                        <span>Call</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void startCall(p, 'video')}
+                        className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-sky-400 text-[11px] font-semibold text-sky-400 flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Video className="w-3 h-3" />
+                        <span>Video</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

@@ -48,14 +48,14 @@ export const supabase = createClient(
 if (typeof window !== 'undefined') {
   if (isSupabaseConfigured) {
     console.log(
-      '%c[AlumniConnect] %c✅ Supabase Live Mode active',
-      'color: #6366f1; font-weight: bold;',
+      '%c[DreamConnect] %c✅ Supabase Live Mode active',
+      'color: #22c55e; font-weight: bold;',
       'color: #10b981; font-weight: bold;'
     );
   } else {
     console.info(
-      '%c[AlumniConnect] %c📦 Running in Demo Mode (In-memory store). Set VITE_SUPABASE_URL in .env or via Settings page to go live.',
-      'color: #6366f1; font-weight: bold;',
+      '%c[DreamConnect] %c📦 Running in Demo Mode (In-memory store). Set VITE_SUPABASE_URL in .env or via Settings page to go live.',
+      'color: #22c55e; font-weight: bold;',
       'color: #f59e0b; font-weight: bold;'
     );
   }

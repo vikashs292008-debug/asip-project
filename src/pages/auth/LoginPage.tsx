@@ -79,7 +79,7 @@ export const LoginPage: React.FC = () => {
     if (res.error) {
       setErrorMsg(res.error);
     } else {
-      toast.success('Signed in successfully.', 'Welcome to Atria AlumniConnect');
+      toast.success('Signed in successfully.', 'Welcome to DreamConnect');
       const fallbackByRole =
         res.role === 'admin'
           ? '/admin/dashboard'
@@ -152,7 +152,7 @@ export const LoginPage: React.FC = () => {
           </div>
           <div>
             <span className="font-bold text-sm tracking-tight text-white block leading-none font-display">
-              AlumniConnect
+              DreamConnect
             </span>
             <span className="text-[10px] font-medium text-[#71717A]">
               Atria Institute of Technology
@@ -220,7 +220,7 @@ export const LoginPage: React.FC = () => {
                 Member Authentication
               </span>
               <h2 className="text-xl font-bold text-white tracking-tight">
-                {step === 'otp' ? 'Two-Factor Verification' : 'Sign in to AlumniConnect'}
+                {step === 'otp' ? 'Two-Factor Verification' : 'Sign in to DreamConnect'}
               </h2>
               <p className="text-xs text-[#A1A1AA] mt-1">
                 {step === 'otp'
@@ -379,7 +379,7 @@ export const LoginPage: React.FC = () => {
             )}
 
             <div className="mt-6 pt-4 border-t border-[#262626] text-center text-xs text-[#A1A1AA] font-mono">
-              New to Atria AlumniConnect?{' '}
+              New to DreamConnect?{' '}
               <Link to="/signup" className="text-[#C7FF4A] font-bold hover:underline">
                 Create an account
               </Link>
@@ -391,7 +391,7 @@ export const LoginPage: React.FC = () => {
       {/* Footer */}
       <footer className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5 border-t border-[#262626] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-[#71717A]">
         <div>© 2026 Atria Institute of Technology • Developed by Team TECH VORTEX</div>
-        <div className="text-[#C7FF4A]">AlumniConnect Platform</div>
+        <div className="text-[#C7FF4A]">DreamConnect Platform</div>
       </footer>
     </div>
   );

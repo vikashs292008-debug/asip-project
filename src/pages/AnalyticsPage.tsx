@@ -96,7 +96,7 @@ export const AnalyticsPage: React.FC = () => {
               <TrendingUp className="w-3.5 h-3.5" />
               <span>INSTITUTIONAL TELEMETRY</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">AlumniConnect Network Analytics</h1>
+            <h1 className="text-2xl sm:text-3xl font-black text-white">DreamConnect Network Analytics</h1>
             <p className="text-xs text-[#A1A1AA] mt-0.5">
               Real-time insights across student engagement, alumni mentorship hours, and industry skill demand.
             </p>

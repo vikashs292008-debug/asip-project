@@ -1,57 +1,99 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   MessageSquare,
   Send,
   CheckCheck,
-  Mic,
-  Square,
   Code2,
   Play,
   Pause,
   Video,
+  Phone,
   Copy,
   Check,
-  Sparkles,
   Volume2,
   X,
   ShieldCheck,
   Lock,
+  Search,
+  RefreshCw,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCall } from '../context/CallContext';
 import { demoStore } from '../services/demoStore';
 import { supabaseService } from '../services/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
 
 export const MessagesPage: React.FC = () => {
   const { user, authMode } = useAuth();
+  const { startCall } = useCall();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isSafeguardedSandbox = !user || authMode !== 'supabase' || !isSupabaseConfigured;
   const state = demoStore.getState();
 
-  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [activeConvId, setActiveConvId] = useState<string | null>(searchParams.get('conv'));
   const [inputText, setInputText] = useState('');
+  const [contactSearch, setContactSearch] = useState('');
+  const [showNewChatPicker, setShowNewChatPicker] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [showCodeComposer, setShowCodeComposer] = useState(false);
   const [codeSnippet, setCodeSnippet] = useState('');
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
-  const [, forceUpdate] = useState(0);
+  const [storeTick, forceUpdate] = useState(0);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Subscribe cleanly to reactive store updates + sync latest contacts/messages on mount
+  useEffect(() => {
+    const unsub = demoStore.subscribe(() => forceUpdate((n) => n + 1));
+    void demoStore.syncIfStale(user?.id, 3000);
+    return unsub;
+  }, [user?.id]);
+
+  // Open target conversation or peer automatically when ?conv= or ?peer= is provided
+  useEffect(() => {
+    const requestedConv = searchParams.get('conv');
+    const requestedPeer = searchParams.get('peer');
+    if (requestedPeer && user && requestedPeer !== user.id) {
+      const conv = demoStore.getOrCreateConversation(user.id, requestedPeer);
+      setActiveConvId(conv.id);
+      return;
+    }
+    if (requestedConv) {
+      setActiveConvId(requestedConv);
+    }
+  }, [searchParams, user]);
+
+  // Sync active conversation messages from Postgres + subscribe to real-time updates
   useEffect(() => {
     if (!activeConvId) return;
-    return supabaseService.subscribeToConversationMessages(activeConvId, () => {
+    void demoStore.syncConversationMessages(activeConvId);
+    return supabaseService.subscribeToConversationMessages(activeConvId, (msg) => {
+      demoStore.receiveExternalMessage(msg);
       forceUpdate((n) => n + 1);
     });
   }, [activeConvId]);
 
-  // Conversations where user is either student or mentor
+  const handleManualSync = async () => {
+    setIsSyncing(true);
+    await demoStore.syncWithSupabase(user?.id);
+    if (activeConvId) {
+      await demoStore.syncConversationMessages(activeConvId);
+    }
+    setIsSyncing(false);
+    forceUpdate((n) => n + 1);
+  };
+
+  // Conversations where user is either student or mentor (ignoring deleted/missing users)
   const myConversations = useMemo(() => {
     return state.conversations
       .filter((c) => c.student_id === user?.id || c.mentor_id === user?.id)
       .map((c) => {
         const otherUserId = c.student_id === user?.id ? c.mentor_id : c.student_id;
         const otherUser = state.profiles.find((p) => p.id === otherUserId);
+        if (!otherUser) return null;
         const req = state.requests.find((r) => r.id === c.mentorship_request_id);
         const lastMsg = state.messages
           .filter((m) => m.conversation_id === c.id)
@@ -60,32 +102,57 @@ export const MessagesPage: React.FC = () => {
         return {
           ...c,
           otherUser,
-          topic: req?.topic || 'Mentorship Chat',
-          lastMsgText: lastMsg?.body || 'No messages yet.',
-          lastMsgTime: lastMsg?.created_at || c.created_at,
+          topic: req?.topic || 'Direct Chat',
+          lastMsgText: lastMsg?.body || 'Say hello to start chatting...',
+          lastMsgTime: lastMsg?.created_at || c.last_message_at || c.created_at,
         };
-      });
-  }, [state.conversations, state.messages, state.requests, state.profiles, user?.id]);
+      })
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .sort((a, b) => b.lastMsgTime.localeCompare(a.lastMsgTime));
+  }, [state.conversations, state.messages, state.requests, state.profiles, user?.id, storeTick]);
+
+  // All active directory members you can message or call directly
+  const availableContacts = useMemo(() => {
+    const q = contactSearch.trim().toLowerCase();
+    return state.profiles.filter((p) => {
+      if (p.id === user?.id) return false;
+      if (!q) return true;
+      return (
+        p.full_name.toLowerCase().includes(q) ||
+        (p.headline || '').toLowerCase().includes(q) ||
+        (p.department || '').toLowerCase().includes(q)
+      );
+    });
+  }, [contactSearch, state.profiles, user?.id, storeTick]);
 
   useEffect(() => {
-    if (!activeConvId && myConversations.length > 0) {
+    if (!activeConvId && myConversations.length > 0 && !searchParams.get('peer')) {
       setActiveConvId(myConversations[0].id);
     }
-  }, [myConversations, activeConvId]);
+  }, [myConversations, activeConvId, searchParams]);
 
   const activeConversation = myConversations.find((c) => c.id === activeConvId);
   const activeMessages = useMemo(() => {
     if (!activeConvId) return [];
     return state.messages.filter((m) => m.conversation_id === activeConvId);
-  }, [state.messages, activeConvId, forceUpdate]);
+  }, [state.messages, activeConvId, storeTick]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeMessages.length]);
 
+  const startDirectChat = (peerId: string) => {
+    if (!user) return;
+    const conv = demoStore.getOrCreateConversation(user.id, peerId);
+    setActiveConvId(conv.id);
+    setShowNewChatPicker(false);
+    setSearchParams({ tab: 'inbox', conv: conv.id, peer: peerId });
+    forceUpdate((n) => n + 1);
+  };
+
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeConvId || !user || !inputText.trim()) return;
+    if (!activeConvId || !user || !inputText.trim() || isSafeguardedSandbox) return;
 
     demoStore.sendMessage(activeConvId, user.id, inputText.trim());
     setInputText('');
@@ -93,7 +160,7 @@ export const MessagesPage: React.FC = () => {
   };
 
   const handleSendCodeCard = () => {
-    if (!activeConvId || !user || !codeSnippet.trim()) return;
+    if (!activeConvId || !user || !codeSnippet.trim() || isSafeguardedSandbox) return;
     demoStore.sendMessage(activeConvId, user.id, `\`\`\`ts\n${codeSnippet.trim()}\n\`\`\``);
     setCodeSnippet('');
     setShowCodeComposer(false);
@@ -108,7 +175,6 @@ export const MessagesPage: React.FC = () => {
   };
 
   const renderMessageContent = (msgId: string, body: string, isMe: boolean) => {
-    // Voice note card
     if (body.startsWith('[VOICE_NOTE:')) {
       const match = body.match(/\[VOICE_NOTE:(\d+s)\]/);
       const dur = match ? match[1] : '4s';
@@ -126,7 +192,7 @@ export const MessagesPage: React.FC = () => {
               }
             }}
             className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-              isMe ? 'bg-[#050505] text-[#C7FF4A]' : 'bg-[#C7FF4A] text-[#050505]'
+              isMe ? 'bg-[#07110b] text-[#a5f3a8]' : 'bg-[#22c55e] text-[#07110b]'
             }`}
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
@@ -138,12 +204,12 @@ export const MessagesPage: React.FC = () => {
                   key={i}
                   className={`w-1 rounded-full transition-all ${
                     isPlaying ? 'animate-pulse' : ''
-                  } ${isMe ? 'bg-[#050505]/70' : 'bg-[#C7FF4A]/70'}`}
+                  } ${isMe ? 'bg-[#07110b]/70' : 'bg-[#22c55e]/70'}`}
                   style={{ height: `${h}%` }}
                 />
               ))}
             </div>
-            <div className={`text-[10px] font-mono mt-0.5 flex items-center gap-1 ${isMe ? 'text-[#050505]/80' : 'text-[#A1A1AA]'}`}>
+            <div className={`text-[10px] font-mono mt-0.5 flex items-center gap-1 ${isMe ? 'text-[#07110b]/80' : 'text-[var(--text-muted)]'}`}>
               <Volume2 className="w-3 h-3" />
               <span>Voice Note • {dur}</span>
             </div>
@@ -152,13 +218,12 @@ export const MessagesPage: React.FC = () => {
       );
     }
 
-    // Code snippet card
     if (body.startsWith('```') && body.endsWith('```')) {
       const clean = body.replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '');
       return (
-        <div className="rounded-xl bg-[#050505] border border-[#262626] overflow-hidden my-1 max-w-full">
-          <div className="flex items-center justify-between px-3 py-1.5 bg-[#141414] border-b border-[#262626] text-[10px] font-mono text-[#A1A1AA]">
-            <span className="flex items-center gap-1 text-[#C7FF4A]">
+        <div className="rounded-xl bg-[#07110b] border border-white/15 overflow-hidden my-1 max-w-full">
+          <div className="flex items-center justify-between px-3 py-1.5 bg-black/50 border-b border-white/10 text-[10px] font-mono text-zinc-400">
+            <span className="flex items-center gap-1 text-[#a5f3a8]">
               <Code2 className="w-3 h-3" />
               <span>CODE SNIPPET</span>
             </span>
@@ -167,11 +232,11 @@ export const MessagesPage: React.FC = () => {
               onClick={() => handleCopyCode(msgId, body)}
               className="hover:text-white flex items-center gap-1"
             >
-              {copiedMsgId === msgId ? <Check className="w-3 h-3 text-[#C7FF4A]" /> : <Copy className="w-3 h-3" />}
+              {copiedMsgId === msgId ? <Check className="w-3 h-3 text-[#a5f3a8]" /> : <Copy className="w-3 h-3" />}
               <span>{copiedMsgId === msgId ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
-          <pre className="p-3 text-[11px] font-mono text-[#F5F5F5] overflow-x-auto whitespace-pre-wrap break-words">
+          <pre className="p-3 text-[11px] font-mono text-[#f0fdf4] overflow-x-auto whitespace-pre-wrap break-words">
             {clean}
           </pre>
         </div>
@@ -182,25 +247,129 @@ export const MessagesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-[#F5F5F5] py-6 overflow-x-hidden selection:bg-[#C7FF4A] selection:text-[#050505]">
+    <div className="py-6 overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#0C0C0C] rounded-2xl border border-[#262626] shadow-2xl overflow-hidden flex flex-col md:flex-row h-[min(78vh,740px)] min-h-[500px]">
-          {/* Left Column: Conversation List */}
-          <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-[#262626] flex flex-col bg-[#0C0C0C] max-h-56 md:max-h-none shrink-0">
-            <div className="p-4 border-b border-[#262626] bg-[#141414]/60">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#C7FF4A]" />
-                <span>Mentorship Messages</span>
-              </h2>
-              <p className="text-[11px] text-[#A1A1AA] font-mono mt-0.5">
-                Real-time E2E Alumni Threads
-              </p>
+        <div className="surface-panel rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row h-[min(78vh,740px)] min-h-[520px]">
+          {/* Left Column: Conversations & Directory People */}
+          <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-[var(--border-subtle)] flex flex-col max-h-72 md:max-h-none shrink-0">
+            <div className="p-4 border-b border-[var(--border-subtle)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-[var(--text-accent)]" />
+                  <span>DreamConnect Chat</span>
+                </h2>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleManualSync()}
+                    title="Sync contacts & messages"
+                    className="p-1.5 rounded-lg surface-inset text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewChatPicker((s) => !s)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] text-[11px] font-bold cursor-pointer"
+                  >
+                    <UserPlus className="w-3 h-3" />
+                    <span>{showNewChatPicker ? 'Threads' : 'New Chat'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  value={contactSearch}
+                  onChange={(e) => {
+                    setContactSearch(e.target.value);
+                    if (e.target.value.trim()) setShowNewChatPicker(true);
+                  }}
+                  placeholder="Find member to chat or call..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs surface-inset rounded-xl focus:outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                />
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#1C1C1C]">
-              {myConversations.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#71717A]">
-                  No active conversations yet. Conversations automatically open when a mentorship request is accepted.
+            <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)]">
+              {showNewChatPicker ? (
+                availableContacts.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                    No active contacts match your search.
+                  </div>
+                ) : (
+                  availableContacts.map((person) => (
+                    <div
+                      key={person.id}
+                      className="p-3 flex items-center justify-between gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => startDirectChat(person.id)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <img
+                          src={
+                            person.avatar_path ||
+                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
+                          }
+                          alt={person.full_name}
+                          className="w-9 h-9 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            {person.full_name}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">
+                            {person.headline || person.department}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startDirectChat(person.id)}
+                          title="Message"
+                          className="p-1.5 rounded-lg surface-inset text-[var(--text-accent)] hover:opacity-80 cursor-pointer"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void startCall(person, 'audio')}
+                          title="Audio Call"
+                          className="p-1.5 rounded-lg surface-inset text-emerald-500 hover:opacity-80 cursor-pointer"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void startCall(person, 'video')}
+                          title="Video Call"
+                          className="p-1.5 rounded-lg surface-inset text-sky-400 hover:opacity-80 cursor-pointer"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )
+              ) : myConversations.length === 0 ? (
+                <div className="p-5 text-center space-y-3">
+                  <p className="text-xs text-[var(--text-muted)]">
+                    No active conversations yet. Pick any DreamConnect contact to start chatting or calling.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewChatPicker(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#22c55e] text-[#07110b] text-xs font-bold cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Browse Contacts ({availableContacts.length})</span>
+                  </button>
                 </div>
               ) : (
                 myConversations.map((c) => {
@@ -211,8 +380,8 @@ export const MessagesPage: React.FC = () => {
                       onClick={() => setActiveConvId(c.id)}
                       className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
                         isActive
-                          ? 'bg-[#141414] border-l-4 border-[#C7FF4A]'
-                          : 'hover:bg-[#141414]/50'
+                          ? 'bg-emerald-500/10 border-l-4 border-[#22c55e]'
+                          : 'hover:bg-black/5 dark:hover:bg-white/5'
                       }`}
                     >
                       <div className="relative shrink-0">
@@ -222,23 +391,23 @@ export const MessagesPage: React.FC = () => {
                             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
                           }
                           alt={c.otherUser?.full_name}
-                          className="w-10 h-10 rounded-full object-cover border border-[#262626]"
+                          className="w-10 h-10 rounded-full object-cover border border-[var(--border-subtle)]"
                         />
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#0C0C0C]" />
+                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#07110b]" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-xs font-bold text-white truncate">
+                          <h4 className="text-xs font-bold text-[var(--text-primary)] truncate">
                             {c.otherUser?.full_name}
                           </h4>
-                          <span className="text-[10px] text-[#71717A] font-mono shrink-0">
+                          <span className="text-[10px] text-[var(--text-muted)] font-mono shrink-0">
                             {new Date(c.lastMsgTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#C7FF4A] font-mono truncate mt-0.5">
+                        <p className="text-[11px] text-[var(--text-accent)] font-mono truncate mt-0.5">
                           {c.topic}
                         </p>
-                        <p className="text-[11px] text-[#A1A1AA] truncate mt-0.5">
+                        <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                           {c.lastMsgText}
                         </p>
                       </div>
@@ -250,11 +419,11 @@ export const MessagesPage: React.FC = () => {
           </div>
 
           {/* Right Column: Chat History & Input */}
-          <div className="flex-1 flex flex-col bg-[#050505] min-w-0 min-h-0">
+          <div className="flex-1 flex flex-col min-w-0 min-h-0">
             {activeConversation ? (
               <>
                 {/* Chat Header */}
-                <div className="p-4 border-b border-[#262626] flex flex-wrap items-center justify-between gap-3 bg-[#0C0C0C]">
+                <div className="p-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={
@@ -262,76 +431,97 @@ export const MessagesPage: React.FC = () => {
                         'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
                       }
                       alt={activeConversation.otherUser?.full_name}
-                      className="w-10 h-10 rounded-full object-cover border border-[#262626] shrink-0"
+                      className="w-10 h-10 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
                     />
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white truncate">
+                      <Link
+                        to={`/in/${activeConversation.otherUser.id}`}
+                        className="text-sm font-bold text-[var(--text-primary)] hover:underline truncate block"
+                      >
                         {activeConversation.otherUser?.full_name}
-                      </h3>
-                      <p className="text-[11px] text-[#A1A1AA] truncate">
+                      </Link>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
                         {activeConversation.otherUser?.headline || activeConversation.topic}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <Link
-                      to="/consultation-room"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-[#262626] hover:border-[#C7FF4A]/40 text-xs font-semibold text-[#C7FF4A] transition-all"
+                    <button
+                      type="button"
+                      onClick={() => void startCall(activeConversation.otherUser, 'audio')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-inset text-xs font-semibold text-emerald-500 hover:opacity-85 transition-all cursor-pointer"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Audio Call</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void startCall(activeConversation.otherUser, 'video')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-xs font-bold text-[#07110b] transition-all cursor-pointer"
                     >
                       <Video className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">1:1 Video Room</span>
-                    </Link>
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono font-bold">
-                      ACTIVE
-                    </span>
+                      <span className="hidden sm:inline">Video Call</span>
+                    </button>
                   </div>
                 </div>
 
                 {/* Messages Body */}
-                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#050505]">
-                  {activeMessages.map((msg) => {
-                    const isMe = msg.sender_id === user?.id;
+                <div className="flex-1 p-4 overflow-y-auto space-y-3">
+                  {activeMessages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-xs text-[var(--text-muted)]">
+                      <p>
+                        Start a live conversation or call with{' '}
+                        <strong className="text-[var(--text-primary)]">
+                          {activeConversation.otherUser.full_name}
+                        </strong>
+                        .
+                      </p>
+                    </div>
+                  ) : (
+                    activeMessages.map((msg) => {
+                      const isMe = msg.sender_id === user?.id;
 
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                      >
+                      return (
                         <div
-                          className={`max-w-[85%] sm:max-w-[75%] p-3 rounded-2xl text-xs leading-relaxed ${
-                            isMe
-                              ? 'bg-[#C7FF4A] text-[#050505] font-medium rounded-br-xs'
-                              : 'bg-[#141414] border border-[#262626] text-[#F5F5F5] rounded-bl-xs'
-                          }`}
+                          key={msg.id}
+                          className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                         >
-                          {renderMessageContent(msg.id, msg.body, isMe)}
+                          <div
+                            className={`max-w-[85%] sm:max-w-[75%] p-3 rounded-2xl text-xs leading-relaxed ${
+                              isMe
+                                ? 'bg-[#22c55e] text-[#07110b] font-medium rounded-br-xs'
+                                : 'surface-inset text-[var(--text-primary)] rounded-bl-xs'
+                            }`}
+                          >
+                            {renderMessageContent(msg.id, msg.body, isMe)}
+                          </div>
+                          <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)] font-mono mt-1 px-1">
+                            <span>
+                              {new Date(msg.created_at).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            {isMe && <CheckCheck className="w-3 h-3 text-[#22c55e]" />}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1 text-[10px] text-[#71717A] font-mono mt-1 px-1">
-                          <span>
-                            {new Date(msg.created_at).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                          {isMe && <CheckCheck className="w-3 h-3 text-[#C7FF4A]" />}
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
 
                   <div ref={messagesEndRef} />
                 </div>
 
                 {/* Code Snippet Drawer */}
                 {showCodeComposer && (
-                  <div className="p-3 border-t border-[#262626] bg-[#0C0C0C] space-y-2">
-                    <div className="flex items-center justify-between text-xs font-mono text-[#C7FF4A]">
+                  <div className="p-3 border-t border-[var(--border-subtle)] space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono text-[var(--text-accent)]">
                       <span>Attach Formatted Code Snippet</span>
                       <button
                         type="button"
                         onClick={() => setShowCodeComposer(false)}
-                        className="text-[#71717A] hover:text-white"
+                        className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -340,15 +530,15 @@ export const MessagesPage: React.FC = () => {
                       rows={3}
                       value={codeSnippet}
                       onChange={(e) => setCodeSnippet(e.target.value)}
-                      placeholder="Paste code or SQL query to share with your mentor..."
-                      className="w-full p-2.5 rounded-xl bg-[#141414] border border-[#262626] text-xs font-mono text-[#F5F5F5] focus:outline-none focus:border-[#C7FF4A] resize-none"
+                      placeholder="Paste code or SQL query to share..."
+                      className="w-full p-2.5 rounded-xl surface-inset text-xs font-mono focus:outline-none resize-none"
                     />
                     <div className="flex justify-end">
                       <button
                         type="button"
                         onClick={handleSendCodeCard}
                         disabled={!codeSnippet.trim()}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#C7FF4A] text-black font-bold text-xs disabled:opacity-40"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#22c55e] text-[#07110b] font-bold text-xs disabled:opacity-40 cursor-pointer"
                       >
                         Send Code Card
                       </button>
@@ -356,19 +546,19 @@ export const MessagesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* ASIP Safeguarding Lock in Sandbox / Message Input Box in Authenticated Supabase Mode */}
+                {/* ASIP Safeguarding Lock in Unauthenticated Demo Mode / Direct Chat Form for Signed-In Supabase Users */}
                 {isSafeguardedSandbox ? (
-                  <div className="p-4 border-t border-emerald-500/30 bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-4 border-t border-emerald-500/30 bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 text-xs">
                       <Lock className="w-4 h-4 text-[#a5f3a8] shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-[#f0fdf4] flex items-center gap-1.5">
+                        <p className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-[#a5f3a8]" />
                           Unmoderated Direct Messaging Locked (ASIP Demo Mode)
                         </p>
-                        <p className="text-[11px] text-[#cce7d4] mt-0.5">
-                          In sandbox/ASIP mode, direct messaging is locked so guidance flows through Facilitator
-                          Moderation. Verified 2FA Supabase users can message directly.
+                        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                          In sandbox/ASIP demo mode, direct messaging is locked so guidance flows through Facilitator
+                          Moderation. Signed-in DreamConnect cloud accounts can chat and call directly.
                         </p>
                       </div>
                     </div>
@@ -382,43 +572,43 @@ export const MessagesPage: React.FC = () => {
                 ) : (
                   <form
                     onSubmit={handleSendMessage}
-                    className="p-3 border-t border-[#262626] flex items-center gap-2 bg-[#0C0C0C]"
+                    className="p-3 border-t border-[var(--border-subtle)] flex items-center gap-2"
                   >
                     <button
                       type="button"
                       onClick={() => setShowCodeComposer(!showCodeComposer)}
-                      className={`p-2.5 rounded-xl border transition-colors shrink-0 ${
+                      className={`p-2.5 rounded-xl border transition-colors shrink-0 cursor-pointer ${
                         showCodeComposer
-                          ? 'bg-[#C7FF4A] text-black border-[#C7FF4A]'
-                          : 'bg-[#141414] border-[#262626] text-[#A1A1AA] hover:text-white'
+                          ? 'bg-[#22c55e] text-[#07110b] border-[#22c55e]'
+                          : 'surface-inset text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                       title="Attach Code Snippet"
                     >
                       <Code2 className="w-4 h-4" />
                     </button>
 
-                        <input
-                          type="text"
-                          value={inputText}
-                          onChange={(e) => setInputText(e.target.value)}
-                          placeholder="Write a direct message or attach a code snippet..."
-                          className="flex-1 min-w-0 px-4 py-2.5 text-xs surface-inset rounded-xl focus:outline-none focus:border-[#C7FF4A] placeholder-[#71717A]"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!inputText.trim()}
-                          aria-label="Send message"
-                          className="p-2.5 bg-[#C7FF4A] text-[#09090B] rounded-xl hover:bg-[#d2ff6e] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
-                        >
-                          <Send className="w-4 h-4" />
-                        </button>
+                    <input
+                      type="text"
+                      value={inputText}
+                      onChange={(e) => setInputText(e.target.value)}
+                      placeholder="Write a message..."
+                      className="flex-1 min-w-0 px-4 py-2.5 text-xs surface-inset rounded-xl focus:outline-none placeholder:text-[var(--text-muted)]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!inputText.trim()}
+                      aria-label="Send message"
+                      className="p-2.5 bg-[#22c55e] text-[#07110b] rounded-xl hover:bg-[#16a34a] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
                   </form>
                 )}
               </>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#71717A] text-xs">
-                <MessageSquare className="w-12 h-12 text-[#262626] mb-2" />
-                <span>Select a conversation to start messaging.</span>
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[var(--text-muted)] text-xs space-y-3">
+                <MessageSquare className="w-12 h-12 opacity-40" />
+                <span>Select a conversation or click New Chat to message &amp; call any DreamConnect user.</span>
               </div>
             )}
           </div>

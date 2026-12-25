@@ -178,7 +178,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <div className="w-10 h-10 rounded-xl bg-[#141414] border border-[#262626] flex items-center justify-center text-[#C7FF4A] shadow-md">
             <GraduationCap className="w-6 h-6" />
           </div>
-          <span className="text-2xl font-extrabold text-white tracking-tight">AlumniConnect</span>
+          <span className="text-2xl font-extrabold text-white tracking-tight">DreamConnect</span>
         </Link>
         <h2 className="text-xl font-bold text-white tracking-tight">Reset your password</h2>
         <p className="text-xs text-[#A1A1AA] mt-1 font-sans">

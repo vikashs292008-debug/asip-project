@@ -278,7 +278,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [loadSupabaseProfile, loadUserFromStore]);
 
-  // Selective real-time notification listener for logged-in Supabase users
+  // Selective real-time notification + direct message inbox listeners for logged-in Supabase users
   useEffect(() => {
     if (!profile?.id || authMode !== 'supabase' || !isSupabaseConfigured || isTestEnv) {
       return;
@@ -286,8 +286,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribeNotifs = supabaseService.subscribeToUserNotifications(profile.id, (notif) => {
       demoStore.receiveExternalNotification(notif);
     });
+    const unsubscribeInbox = supabaseService.subscribeToUserInbox(profile.id, (msg) => {
+      demoStore.receiveExternalMessage(msg);
+    });
     return () => {
       unsubscribeNotifs();
+      unsubscribeInbox();
     };
   }, [profile?.id, authMode]);
 
@@ -302,16 +306,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const timestamp = escapeEmailText(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }));
     const isSignup = eventType === 'signup';
     const subject = isSignup
-      ? 'Welcome to Atria Community 2.0 — Account Activated'
-      : 'Atria Community 2.0 — Sign-In Confirmation';
+      ? 'Welcome to DreamConnect — Account Activated'
+      : 'DreamConnect — Sign-In Confirmation';
     const html = `
       <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#09090B;color:#F5F5F5;border:1px solid #27272A;border-radius:14px;">
-        <h2 style="color:#C7FF4A;margin:0 0 12px;">Atria Community 2.0</h2>
+        <h2 style="color:#a5f3a8;margin:0 0 12px;">DreamConnect</h2>
         <p style="margin:0 0 12px;color:#E4E4E7;">Hello <strong>${safeName}</strong>,</p>
         <p style="margin:0 0 16px;color:#A1A1AA;">
           ${
             isSignup
-              ? `Your <strong>${safeRole}</strong> account has been activated and synchronized with Atria Community 2.0.`
+              ? `Your <strong>${safeRole}</strong> account has been activated and synchronized with DreamConnect.`
               : `A new sign-in to your <strong>${safeRole}</strong> account was completed at <strong>${timestamp} IST</strong>.`
           }
         </p>

@@ -38,7 +38,7 @@ export function downloadIcsFile(
   const icsContent = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//AlumniConnect//College ASIP Mentorship//EN',
+    'PRODID:-//DreamConnect//College ASIP Mentorship//EN',
     'BEGIN:VEVENT',
     `SUMMARY:${title}`,
     `DESCRIPTION:${details.replace(/\n/g, '\\n')}`,

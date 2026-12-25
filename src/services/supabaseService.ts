@@ -1,7 +1,6 @@
 // ============================================================================
-// AlumniConnect – Live Supabase Cloud Service
+// DreamConnect – Live Supabase Cloud Service
 // Provides bidirectional data sync, real-time channels, and database operations
-// connected to project: https://vjpkljcdscqylkhbybdj.supabase.co
 // ============================================================================
 
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -780,24 +779,74 @@ class SupabaseService {
     }
   }
 
+  private async sendBroadcast(channelName: string, event: string, payload: Record<string, any>) {
+    if (!isSupabaseConfigured) return;
+    try {
+      const ch = supabase.channel(channelName, {
+        config: { broadcast: { self: false } },
+      });
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 900);
+        ch.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+      await ch.send({ type: 'broadcast', event, payload });
+      setTimeout(() => {
+        void supabase.removeChannel(ch);
+      }, 1000);
+    } catch {
+      // Realtime broadcast best-effort
+    }
+  }
+
   public async sendMessage(params: {
+    id?: string;
     conversation_id: string;
     sender_id: string;
     recipient_id?: string;
     content: string;
+    created_at?: string;
+    conversation?: Conversation;
   }): Promise<any | null> {
     if (!isSupabaseConfigured) return null;
+    const msgId = params.id && isValidUuid(params.id) ? params.id : crypto.randomUUID();
+    const createdAt = params.created_at || new Date().toISOString();
+
+    const broadcastPayload = {
+      id: msgId,
+      conversation_id: params.conversation_id,
+      sender_id: params.sender_id,
+      recipient_id: params.recipient_id,
+      body: params.content,
+      created_at: createdAt,
+      conversation: params.conversation,
+    };
+
+    // Broadcast live across devices/tabs immediately so chat never stalls
+    void this.sendBroadcast(`dreamconnect_dm_${params.conversation_id}`, 'dm_message', broadcastPayload);
+    if (params.recipient_id && params.recipient_id !== params.sender_id) {
+      void this.sendBroadcast(`dreamconnect_inbox_${params.recipient_id}`, 'dm_message', broadcastPayload);
+    }
+
     try {
+      if (params.conversation) {
+        await this.upsertConversation(params.conversation);
+      }
+
       const { data, error } = await supabase
         .from('messages')
         .insert({
-          id: crypto.randomUUID(),
+          id: msgId,
           conversation_id: params.conversation_id,
           sender_id: params.sender_id,
           body: params.content,
-          created_at: new Date().toISOString(),
+          created_at: createdAt,
         })
-        .select('*, sender:profiles(*)')
+        .select('*')
         .single();
 
       if (error) {
@@ -1223,7 +1272,7 @@ class SupabaseService {
   // --------------------------------------------------------------------------
   public subscribeToConversationMessages(conversationId: string, onInsert: (msg: any) => void) {
     if (!isSupabaseConfigured) return () => {};
-    const channel = supabase
+    const pgChannel = supabase
       .channel(`conv_msgs_${conversationId}`)
       .on(
         'postgres_changes',
@@ -1235,6 +1284,46 @@ class SupabaseService {
         },
         (payload) => onInsert(payload.new)
       )
+      .subscribe();
+
+    const broadcastChannel = supabase
+      .channel(`dreamconnect_dm_${conversationId}`, {
+        config: { broadcast: { self: false } },
+      })
+      .on('broadcast', { event: 'dm_message' }, ({ payload }) => {
+        if (payload) onInsert(payload);
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(pgChannel);
+      void supabase.removeChannel(broadcastChannel);
+    };
+  }
+
+  public subscribeToUserInbox(userId: string, onMessage: (msg: any) => void) {
+    if (!isSupabaseConfigured || !userId) return () => {};
+    const channel = supabase
+      .channel(`dreamconnect_inbox_${userId}`, {
+        config: { broadcast: { self: false } },
+      })
+      .on('broadcast', { event: 'dm_message' }, ({ payload }) => {
+        if (payload) onMessage(payload);
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }
+
+  public subscribeToProfileChanges(onChange: () => void) {
+    if (!isSupabaseConfigured) return () => {};
+    const channel = supabase
+      .channel(`dreamconnect_profiles_sync_${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+        onChange();
+      })
       .subscribe();
 
     return () => {

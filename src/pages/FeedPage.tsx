@@ -957,7 +957,7 @@ export const FeedPage: React.FC = () => {
             )}
 
             <div className="text-center text-[11px] font-mono text-[#71717A] space-y-1">
-              <p>AlumniConnect • Atria Institute of Technology</p>
+              <p>DreamConnect • Atria Institute of Technology</p>
               <p>© 2026 Team TECH VORTEX</p>
             </div>
           </div>

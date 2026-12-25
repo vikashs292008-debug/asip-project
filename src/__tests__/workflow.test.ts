@@ -3,7 +3,7 @@ import { demoStore } from '../services/demoStore';
 import { calculateMentorRecommendations } from '../services/recommendationEngine';
 import { Profile, MentorProfile } from '../types/database';
 
-describe('AlumniConnect Core System Tests', () => {
+describe('DreamConnect Core System Tests', () => {
   beforeEach(() => {
     demoStore.resetToDefault();
   });
@@ -186,5 +186,51 @@ describe('AlumniConnect Core System Tests', () => {
 
     const updatedPoll = demoStore.getState().polls.find((p) => p.id === poll.id);
     expect(updatedPoll?.total_votes).toBe(initialVotes + 1);
+  });
+
+  // 10. Deterministic Direct Chat & Incoming Message Delivery
+  it('should create symmetric direct conversation IDs and deliver external messages without duplicates', () => {
+    const userA = 'aaaa0000-0000-4000-a000-000000000001';
+    const userB = 'bbbb0000-0000-4000-a000-000000000002';
+
+    const convAB = demoStore.getOrCreateConversation(userA, userB);
+    const convBA = demoStore.getOrCreateConversation(userB, userA);
+    expect(convAB.id).toBe(convBA.id);
+
+    const delivered = demoStore.receiveExternalMessage({
+      id: 'cccc0000-0000-4000-a000-000000000003',
+      conversation_id: convAB.id,
+      sender_id: userB,
+      recipient_id: userA,
+      body: 'Hey, ready for our DreamConnect call?',
+      created_at: new Date().toISOString(),
+    });
+    expect(delivered?.body).toBe('Hey, ready for our DreamConnect call?');
+
+    // Deduplicate identical message ID
+    const duplicate = demoStore.receiveExternalMessage({
+      id: 'cccc0000-0000-4000-a000-000000000003',
+      conversation_id: convAB.id,
+      sender_id: userB,
+      body: 'Hey, ready for our DreamConnect call?',
+    });
+    expect(duplicate).toBeNull();
+  });
+
+  // 11. Contact Deletion Purges Profiles & Related Connections/Conversations
+  it('should prune deleted contacts along with their connections, conversations, and messages', () => {
+    const studentId = '20000000-0000-0000-0000-000000000001';
+    const mentorId = '10000000-0000-0000-0000-000000000001';
+
+    const conv = demoStore.getOrCreateConversation(studentId, mentorId);
+    demoStore.sendMessage(conv.id, studentId, 'Testing cleanup on deletion');
+    demoStore.deleteUser(mentorId);
+
+    expect(demoStore.getProfile(mentorId)).toBeUndefined();
+    expect(demoStore.getState().conversations.some((c) => c.id === conv.id)).toBe(false);
+    expect(demoStore.getState().messages.some((m) => m.conversation_id === conv.id)).toBe(false);
+    expect(
+      demoStore.getState().connections.some((c) => c.requester_id === mentorId || c.receiver_id === mentorId)
+    ).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
   UserPlus,
@@ -7,24 +7,33 @@ import {
   GraduationCap,
   Building2,
   CheckCircle2,
+  MessageSquare,
+  Phone,
+  Video,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCall } from '../context/CallContext';
 import { demoStore } from '../services/demoStore';
 import { useToast } from '../context/ToastContext';
 import { Badge } from '../components/common/Badge';
 
 export const MyNetworkPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const { startCall } = useCall();
+  const navigate = useNavigate();
   const toast = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('all');
   const [selectedCompany, setSelectedCompany] = useState('all');
+  const [isSyncing, setIsSyncing] = useState(false);
   const [, setStoreTick] = useState(0);
 
   useEffect(() => {
+    void demoStore.syncIfStale(user?.id, 3000);
     return demoStore.subscribe(() => setStoreTick((t) => t + 1));
-  }, []);
+  }, [user?.id]);
 
   const state = demoStore.getState();
   const currentUserId = user?.id || '20000000-0000-0000-0000-000000000001';
@@ -234,10 +243,21 @@ export const MyNetworkPage: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
-                    <span>Atria Alumni &amp; Peers Network</span>
+                    <span>DreamConnect Alumni &amp; Peers Network</span>
                     <Badge variant="default" size="sm">
                       {candidates.length} Members
                     </Badge>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSyncing(true);
+                        void demoStore.syncWithSupabase(user?.id).finally(() => setIsSyncing(false));
+                      }}
+                      title="Refresh active Supabase contacts"
+                      className="p-1.5 rounded-lg bg-[#141414] border border-[#262626] text-[#A1A1AA] hover:text-white cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                    </button>
                   </h3>
                   <p className="text-xs text-[#A1A1AA] mt-0.5">
                     Matched by graduating class, engineering department, and industry roles
@@ -331,7 +351,7 @@ export const MyNetworkPage: React.FC = () => {
                           </div>
                         )}
 
-                        <div className="mt-4 pt-3 border-t border-[#262626] w-full">
+                        <div className="mt-4 pt-3 border-t border-[#262626] w-full space-y-2">
                           <button
                             type="button"
                             onClick={() => handleConnect(alum.id)}
@@ -353,6 +373,37 @@ export const MyNetworkPage: React.FC = () => {
                                 : 'Connect'}
                             </span>
                           </button>
+
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const conv = demoStore.getOrCreateConversation(currentUserId, alum.id);
+                                const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
+                                navigate(`${base}?conv=${conv.id}&peer=${alum.id}`);
+                              }}
+                              className="py-1.5 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-[#22c55e] text-[11px] font-semibold text-[#a5f3a8] flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>Chat</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void startCall(alum, 'audio')}
+                              className="py-1.5 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-emerald-500 text-[11px] font-semibold text-emerald-400 flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Phone className="w-3 h-3" />
+                              <span>Call</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void startCall(alum, 'video')}
+                              className="py-1.5 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-sky-400 text-[11px] font-semibold text-sky-400 flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Video className="w-3 h-3" />
+                              <span>Video</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
