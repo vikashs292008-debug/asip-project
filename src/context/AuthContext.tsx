@@ -286,9 +286,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribeNotifs = supabaseService.subscribeToUserNotifications(profile.id, (notif) => {
       demoStore.receiveExternalNotification(notif);
     });
-    const unsubscribeInbox = supabaseService.subscribeToUserInbox(profile.id, (msg) => {
-      demoStore.receiveExternalMessage(msg);
-    });
+    const unsubscribeInbox = supabaseService.subscribeToUserInbox(
+      profile.id,
+      (msg) => {
+        demoStore.receiveExternalMessage(msg);
+      },
+      (conn) => {
+        demoStore.receiveExternalConnection(conn);
+      }
+    );
     return () => {
       unsubscribeNotifs();
       unsubscribeInbox();

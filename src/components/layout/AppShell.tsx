@@ -96,6 +96,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const unreadNotifications = state.notifications.filter(
     (n) => n.recipient_id === user?.id && !n.read_at
   );
+  const pendingInvitations = user ? demoStore.getPendingInvitations(user.id) : [];
 
   const unreadMessagesCount = useMemo(() => {
     if (!user) return 0;
@@ -183,6 +184,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         shortLabel: 'Community',
         path: '/community',
         icon: MessagesSquare,
+        badge: pendingInvitations.length || undefined,
         matchPrefixes: ['/community', '/feed', '/doubts', '/rooms', '/stories', '/network'],
       },
       {
@@ -203,7 +205,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         matchPrefixes: ['/messages', '/student/messages', '/mentor/messages', '/notifications'],
       },
     ],
-    [dashboardPath, pendingMentorshipBadge, unreadMessagesCount, unreadNotifications.length, user]
+    [dashboardPath, pendingMentorshipBadge, pendingInvitations.length, unreadMessagesCount, unreadNotifications.length, user]
   );
 
   if (isStandalone) {
@@ -441,9 +443,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     aria-label="Notifications"
                   >
                     <Bell className="w-4 h-4" />
-                    {unreadNotifications.length > 0 && (
+                    {(unreadNotifications.length + pendingInvitations.length) > 0 && (
                       <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#C7FF4A] text-[#09090B] text-[10px] font-bold rounded-full flex items-center justify-center">
-                        {unreadNotifications.length}
+                        {unreadNotifications.length + pendingInvitations.length}
                       </span>
                     )}
                   </button>
@@ -452,7 +454,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       <div className="fixed inset-0 z-40" onClick={() => setIsNotifOpen(false)} />
                       <div className="absolute right-0 mt-2 w-80 surface-panel rounded-xl shadow-2xl py-2 z-50">
                         <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.08]">
-                          <span className="text-xs font-semibold">Notifications</span>
+                          <span className="text-xs font-semibold">Notifications &amp; Requests</span>
                           {unreadNotifications.length > 0 && (
                             <button
                               onClick={() => demoStore.markAllNotificationsAsRead(user.id)}
@@ -463,7 +465,38 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                           )}
                         </div>
                         <div className="max-h-72 overflow-y-auto divide-y divide-white/[0.06]">
-                          {state.notifications.filter((n) => n.recipient_id === user.id).length === 0 ? (
+                          {pendingInvitations.map((inv) => {
+                            const requester = state.profiles.find((p) => p.id === inv.requester_id);
+                            return (
+                              <div key={inv.id} className="p-3 text-xs bg-emerald-500/10 border-l-2 border-[#22c55e] space-y-2">
+                                <div>
+                                  <div className="font-bold text-white">
+                                    Connection Request from {requester?.full_name || 'DreamConnect Member'}
+                                  </div>
+                                  <p className="text-[11px] text-zinc-400">
+                                    Accept to unlock Chat &amp; Audio/Video Calls
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => demoStore.acceptConnection(inv.id)}
+                                    className="px-2.5 py-1 rounded-md bg-[#22c55e] text-[#07110b] font-bold text-[11px] cursor-pointer"
+                                  >
+                                    Accept
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => demoStore.ignoreConnection(inv.id)}
+                                    className="px-2.5 py-1 rounded-md surface-inset text-zinc-300 text-[11px] cursor-pointer"
+                                  >
+                                    Ignore
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {state.notifications.filter((n) => n.recipient_id === user.id).length === 0 && pendingInvitations.length === 0 ? (
                             <div className="p-4 text-center text-xs text-zinc-400">No notifications yet.</div>
                           ) : (
                             state.notifications

@@ -24,6 +24,7 @@ import type {
   MentorshipActionItem,
   StudentProject,
   LinkedInReactionType,
+  LinkedInConnection,
 } from '../types/database';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -899,6 +900,53 @@ class SupabaseService {
     }
   }
 
+  public async getConnectionsForUser(userId: string): Promise<LinkedInConnection[]> {
+    if (!isSupabaseConfigured || !isValidUuid(userId)) return [];
+    try {
+      const { data, error } = await supabase
+        .from('user_connections')
+        .select('*')
+        .or(`requester_id.eq.${userId},receiver_id.eq.${userId}`)
+        .order('created_at', { ascending: false });
+      if (error) return [];
+      return (data as LinkedInConnection[]) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  public async upsertConnection(conn: LinkedInConnection, notifyTargetUserId?: string): Promise<boolean> {
+    if (!isSupabaseConfigured) return false;
+
+    const targetId = notifyTargetUserId;
+    if (targetId) {
+      void this.sendBroadcast(`dreamconnect_inbox_${targetId}`, 'connection_update', {
+        ...conn,
+      });
+    }
+
+    if (!isValidUuid(conn.requester_id) || !isValidUuid(conn.receiver_id)) return false;
+    try {
+      const connId = isValidUuid(conn.id) ? conn.id : crypto.randomUUID();
+      const { error } = await supabase.from('user_connections').upsert({
+        id: connId,
+        requester_id: conn.requester_id,
+        receiver_id: conn.receiver_id,
+        status: conn.status,
+        note: conn.note || null,
+        created_at: conn.created_at || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.warn('[SupabaseService] upsertConnection error:', error.message);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public async getConversationsForUser(userId: string): Promise<Conversation[]> {
     if (!isSupabaseConfigured || !isValidUuid(userId)) return [];
     try {
@@ -1301,7 +1349,11 @@ class SupabaseService {
     };
   }
 
-  public subscribeToUserInbox(userId: string, onMessage: (msg: any) => void) {
+  public subscribeToUserInbox(
+    userId: string,
+    onMessage: (msg: any) => void,
+    onConnection?: (conn: any) => void
+  ) {
     if (!isSupabaseConfigured || !userId) return () => {};
     const channel = supabase
       .channel(`dreamconnect_inbox_${userId}`, {
@@ -1310,6 +1362,19 @@ class SupabaseService {
       .on('broadcast', { event: 'dm_message' }, ({ payload }) => {
         if (payload) onMessage(payload);
       })
+      .on('broadcast', { event: 'connection_update' }, ({ payload }) => {
+        if (payload && onConnection) onConnection(payload);
+      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_connections' },
+        (payload) => {
+          const row = payload.new as any;
+          if (row && onConnection && (row.requester_id === userId || row.receiver_id === userId)) {
+            onConnection(row);
+          }
+        }
+      )
       .subscribe();
 
     return () => {

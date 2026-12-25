@@ -1227,55 +1227,84 @@ export const StudentDashboard: React.FC = () => {
                           </div>
 
                           <div className="flex items-center gap-1.5 pt-2 border-t border-[#1C1C1C]">
-                            <button
-                              type="button"
-                              disabled={!currentUid || connStatus === 'connected' || connStatus === 'pending_sent'}
-                              onClick={() => {
-                                if (!currentUid) return;
-                                demoStore.sendConnectionRequest(currentUid, member.id);
-                                toast.info(`Connection request sent to ${member.full_name}`);
-                              }}
-                              className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                                connStatus === 'connected'
-                                  ? 'bg-[#0C0C0C] text-[#71717A] border border-[#262626] cursor-default'
-                                  : connStatus === 'pending_sent'
-                                  ? 'bg-[#C7FF4A]/10 text-[#C7FF4A] border border-[#C7FF4A]/30'
-                                  : 'bg-[#0C0C0C] border border-[#C7FF4A]/40 text-[#C7FF4A] hover:bg-[#C7FF4A] hover:text-[#050505]'
-                              }`}
-                            >
-                              <UserPlus className="w-3 h-3" />
-                              <span>
-                                {connStatus === 'connected' ? 'Connected' : connStatus === 'pending_sent' ? 'Pending' : 'Connect'}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!currentUid) return;
-                                const conv = demoStore.getOrCreateConversation(currentUid, member.id);
-                                navigate(`/student/messages?conv=${conv.id}&peer=${member.id}`);
-                              }}
-                              className="py-1 px-2.5 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-[#22D3EE] text-[11px] font-bold text-[#22D3EE] flex items-center gap-1 cursor-pointer"
-                            >
-                              <MessageSquare className="w-3 h-3" />
-                              <span>Chat</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void startCall(member, 'audio')}
-                              title="Audio Call"
-                              className="py-1 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-emerald-500 text-[11px] font-bold text-emerald-400 flex items-center gap-1 cursor-pointer"
-                            >
-                              <Phone className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void startCall(member, 'video')}
-                              title="Video Call"
-                              className="py-1 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-sky-400 text-[11px] font-bold text-sky-400 flex items-center gap-1 cursor-pointer"
-                            >
-                              <Video className="w-3 h-3" />
-                            </button>
+                            {connStatus === 'pending_received' ? (
+                              (() => {
+                                const incoming = currentUid
+                                  ? demoStore
+                                      .getPendingInvitations(currentUid)
+                                      .find((c) => c.requester_id === member.id)
+                                  : null;
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (incoming) {
+                                        demoStore.acceptConnection(incoming.id);
+                                        toast.celebrate(`Connected with ${member.full_name}! Chat & Calls unlocked.`);
+                                      }
+                                    }}
+                                    className="flex-1 py-1 px-2 rounded-lg text-[11px] font-bold bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] flex items-center justify-center gap-1 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    <span>Accept Request</span>
+                                  </button>
+                                );
+                              })()
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!currentUid || connStatus === 'connected' || connStatus === 'pending_sent'}
+                                onClick={() => {
+                                  if (!currentUid) return;
+                                  demoStore.sendConnectionRequest(currentUid, member.id);
+                                  toast.info(`Connection request sent to ${member.full_name}`);
+                                }}
+                                className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                                  connStatus === 'connected'
+                                    ? 'bg-[#0C0C0C] text-[#a5f3a8] border border-emerald-500/30 cursor-default'
+                                    : connStatus === 'pending_sent'
+                                    ? 'bg-[#C7FF4A]/10 text-[#C7FF4A] border border-[#C7FF4A]/30 cursor-default'
+                                    : 'bg-[#0C0C0C] border border-[#C7FF4A]/40 text-[#C7FF4A] hover:bg-[#C7FF4A] hover:text-[#050505]'
+                                }`}
+                              >
+                                <UserPlus className="w-3 h-3" />
+                                <span>
+                                  {connStatus === 'connected' ? 'Connected' : connStatus === 'pending_sent' ? 'Pending' : 'Connect'}
+                                </span>
+                              </button>
+                            )}
+                            {connStatus === 'connected' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!currentUid) return;
+                                    const conv = demoStore.getOrCreateConversation(currentUid, member.id);
+                                    navigate(`/student/messages?conv=${conv.id}&peer=${member.id}`);
+                                  }}
+                                  className="py-1 px-2.5 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-[#22D3EE] text-[11px] font-bold text-[#22D3EE] flex items-center gap-1 cursor-pointer"
+                                >
+                                  <MessageSquare className="w-3 h-3" />
+                                  <span>Chat</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void startCall(member, 'audio')}
+                                  title="Audio Call"
+                                  className="py-1 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-emerald-500 text-[11px] font-bold text-emerald-400 flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Phone className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void startCall(member, 'video')}
+                                  title="Video Call"
+                                  className="py-1 px-2 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-sky-400 text-[11px] font-bold text-sky-400 flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Video className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
                             {member.role === 'mentor' && (
                               <Link
                                 to={`/mentors/${member.id}`}

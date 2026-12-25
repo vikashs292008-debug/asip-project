@@ -14,18 +14,21 @@ import {
   Video,
   MessageSquare,
   Phone,
+  UserPlus,
 } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { useCall } from '../context/CallContext';
+import { useToast } from '../context/ToastContext';
 import { demoStore } from '../services/demoStore';
 import { calculateMentorRecommendations } from '../services/recommendationEngine';
 
 export const MentorDirectoryPage: React.FC = () => {
   const { user, profile, role } = useAuth();
   const { startCall } = useCall();
+  const toast = useToast();
   const navigate = useNavigate();
   const [, setStoreTick] = useState(0);
 
@@ -405,37 +408,85 @@ export const MentorDirectoryPage: React.FC = () => {
                         Book Session
                       </Button>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!user) return;
-                          const conv = demoStore.getOrCreateConversation(user.id, p.id);
-                          const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
-                          navigate(`${base}?conv=${conv.id}&peer=${p.id}`);
-                        }}
-                        className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-[#22c55e] text-[11px] font-semibold text-[#a5f3a8] flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <MessageSquare className="w-3 h-3" />
-                        <span>Chat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void startCall(p, 'audio')}
-                        className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-emerald-500 text-[11px] font-semibold text-emerald-400 flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Phone className="w-3 h-3" />
-                        <span>Call</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void startCall(p, 'video')}
-                        className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-sky-400 text-[11px] font-semibold text-sky-400 flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Video className="w-3 h-3" />
-                        <span>Video</span>
-                      </button>
-                    </div>
+                    {user && user.id !== p.id && (() => {
+                      const connStatus = demoStore.getConnectionStatus(user.id, p.id);
+                      if (connStatus === 'connected') {
+                        return (
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const conv = demoStore.getOrCreateConversation(user.id, p.id);
+                                const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
+                                navigate(`${base}?conv=${conv.id}&peer=${p.id}`);
+                              }}
+                              className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-[#22c55e] text-[11px] font-semibold text-[#a5f3a8] flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>Chat</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void startCall(p, 'audio')}
+                              className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-emerald-500 text-[11px] font-semibold text-emerald-400 flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Phone className="w-3 h-3" />
+                              <span>Call</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void startCall(p, 'video')}
+                              className="py-1.5 px-2 rounded-lg bg-[#141414] border border-[#262626] hover:border-sky-400 text-[11px] font-semibold text-sky-400 flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Video className="w-3 h-3" />
+                              <span>Video</span>
+                            </button>
+                          </div>
+                        );
+                      }
+                      if (connStatus === 'pending_received') {
+                        const incoming = demoStore
+                          .getPendingInvitations(user.id)
+                          .find((c) => c.requester_id === p.id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (incoming) {
+                                demoStore.acceptConnection(incoming.id);
+                                toast.celebrate(`Connected with ${p.full_name}! Chat & Calls unlocked.`);
+                              }
+                            }}
+                            className="w-full py-1.5 px-3 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Accept Connection</span>
+                          </button>
+                        );
+                      }
+                      return (
+                        <button
+                          type="button"
+                          disabled={connStatus === 'pending_sent'}
+                          onClick={() => {
+                            demoStore.sendConnectionRequest(user.id, p.id);
+                            toast.info(`Connection request sent to ${p.full_name}`);
+                          }}
+                          className={`w-full py-1.5 px-3 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 ${
+                            connStatus === 'pending_sent'
+                              ? 'bg-[#C7FF4A]/10 border-[#C7FF4A]/30 text-[#C7FF4A] cursor-default'
+                              : 'bg-[#141414] border-[#262626] hover:border-[#22c55e] text-[#a5f3a8] cursor-pointer'
+                          }`}
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>
+                            {connStatus === 'pending_sent'
+                              ? 'Request Pending (Chat/Call Locked)'
+                              : 'Connect to Chat & Call'}
+                          </span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               );

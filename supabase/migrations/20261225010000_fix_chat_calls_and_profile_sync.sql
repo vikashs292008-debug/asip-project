@@ -86,12 +86,48 @@ WITH CHECK (
     )
 );
 
--- 4. Ensure Realtime broadcasts INSERT/UPDATE/DELETE changes cleanly
+-- 4. Peer Connection Requests table (required before unlocking Chat & Calls)
+CREATE TABLE IF NOT EXISTS public.user_connections (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    requester_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    receiver_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'ignored')),
+    note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_conn_distinct_users CHECK (requester_id <> receiver_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_connections_requester ON public.user_connections(requester_id);
+CREATE INDEX IF NOT EXISTS idx_user_connections_receiver ON public.user_connections(receiver_id);
+
+ALTER TABLE public.user_connections ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Participants can view connections" ON public.user_connections;
+CREATE POLICY "Participants can view connections"
+ON public.user_connections FOR SELECT
+TO authenticated
+USING (requester_id = auth.uid() OR receiver_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "Users can send connection requests" ON public.user_connections;
+CREATE POLICY "Users can send connection requests"
+ON public.user_connections FOR INSERT
+TO authenticated
+WITH CHECK (requester_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "Participants can update connections" ON public.user_connections;
+CREATE POLICY "Participants can update connections"
+ON public.user_connections FOR UPDATE
+TO authenticated
+USING (requester_id = auth.uid() OR receiver_id = auth.uid() OR public.is_admin())
+WITH CHECK (requester_id = auth.uid() OR receiver_id = auth.uid() OR public.is_admin());
+
+-- 5. Ensure Realtime broadcasts INSERT/UPDATE/DELETE changes cleanly
 DO $$
 DECLARE
     tbl TEXT;
 BEGIN
-    FOREACH tbl IN ARRAY ARRAY['profiles', 'mentor_profiles', 'conversations', 'messages', 'notifications']
+    FOREACH tbl IN ARRAY ARRAY['profiles', 'mentor_profiles', 'conversations', 'messages', 'notifications', 'user_connections']
     LOOP
         IF to_regclass('public.' || tbl) IS NOT NULL THEN
             BEGIN

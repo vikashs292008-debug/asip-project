@@ -943,31 +943,75 @@ export const MentorDashboard: React.FC = () => {
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!user) return;
-                                const conv = demoStore.getOrCreateConversation(req.student_id, user.id);
-                                navigate(`/mentor/messages?conv=${conv.id}&peer=${req.student_id}`);
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-[#262626] text-[11px] font-semibold text-[#22D3EE] flex items-center gap-1 cursor-pointer"
-                              title="Direct message student"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                              <span>Chat</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const sp = state.profiles.find((p) => p.id === req.student_id);
-                                if (sp) void startCall(sp, 'video');
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-emerald-500/40 text-[11px] font-semibold text-emerald-400 flex items-center gap-1 cursor-pointer"
-                              title="Start live WebRTC video call"
-                            >
-                              <Video className="w-3.5 h-3.5" />
-                              <span>Call</span>
-                            </button>
+                            {(() => {
+                              const connStatus = user ? demoStore.getConnectionStatus(user.id, req.student_id) : 'none';
+                              if (connStatus === 'connected') {
+                                return (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!user) return;
+                                        const conv = demoStore.getOrCreateConversation(req.student_id, user.id);
+                                        navigate(`/mentor/messages?conv=${conv.id}&peer=${req.student_id}`);
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-[#262626] text-[11px] font-semibold text-[#22D3EE] flex items-center gap-1 cursor-pointer"
+                                      title="Direct message student"
+                                    >
+                                      <MessageSquare className="w-3.5 h-3.5" />
+                                      <span>Chat</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const sp = state.profiles.find((p) => p.id === req.student_id);
+                                        if (sp) void startCall(sp, 'video');
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1C1C1C] border border-emerald-500/40 text-[11px] font-semibold text-emerald-400 flex items-center gap-1 cursor-pointer"
+                                      title="Start live WebRTC video call"
+                                    >
+                                      <Video className="w-3.5 h-3.5" />
+                                      <span>Call</span>
+                                    </button>
+                                  </>
+                                );
+                              }
+                              if (connStatus === 'pending_received' && user) {
+                                const incoming = demoStore
+                                  .getPendingInvitations(user.id)
+                                  .find((c) => c.requester_id === req.student_id);
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (incoming) {
+                                        demoStore.acceptConnection(incoming.id);
+                                        toast.celebrate(`Connected with ${req.studentName}! Chat & Calls unlocked.`);
+                                      }
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-[#22c55e] text-[#07110b] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Accept Connect</span>
+                                  </button>
+                                );
+                              }
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={connStatus === 'pending_sent'}
+                                  onClick={() => {
+                                    if (!user) return;
+                                    demoStore.sendConnectionRequest(user.id, req.student_id);
+                                    toast.info(`Connection request sent to ${req.studentName}`);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#141414] border border-[#262626] text-[11px] font-semibold text-[#a5f3a8] disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+                                >
+                                  <UserPlus className="w-3.5 h-3.5" />
+                                  <span>{connStatus === 'pending_sent' ? 'Pending' : 'Connect'}</span>
+                                </button>
+                              );
+                            })()}
                             <button
                               type="button"
                               onClick={() => setAssignTaskTarget({ studentId: req.student_id, studentName: req.studentName })}

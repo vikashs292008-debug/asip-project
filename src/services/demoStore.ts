@@ -2961,9 +2961,9 @@ class DemoStore {
   }
 
   // --- Messages ---
-  private buildDeterministicDirectConvId(userA: string, userB: string): string {
+  private buildDeterministicPairId(prefix: string, userA: string, userB: string): string {
     const [a, b] = [userA, userB].sort();
-    const input = `dreamconnect-dm:${a}:${b}`;
+    const input = `${prefix}:${a}:${b}`;
     let h1 = 0xdeadbeef;
     let h2 = 0x41c6ce57;
     let h3 = 0x9e3779b9;
@@ -2981,6 +2981,10 @@ class DemoStore {
     const s3 = hex(h3);
     const s4 = hex(h4);
     return `${s1}-${s2.slice(0, 4)}-4${s2.slice(5, 8)}-a${s3.slice(1, 4)}-${s3.slice(4, 8)}${s4}`;
+  }
+
+  private buildDeterministicDirectConvId(userA: string, userB: string): string {
+    return this.buildDeterministicPairId('dreamconnect-dm', userA, userB);
   }
 
   public getOrCreateConversation(studentId: string, mentorId: string): Conversation {
@@ -3712,6 +3716,7 @@ class DemoStore {
           remoteReqs,
           remoteSessions,
           remoteConvs,
+          remoteConnections,
           remoteNotifs,
           remotePrefs,
           remoteTasks,
@@ -3723,6 +3728,7 @@ class DemoStore {
           supabaseService.getMentorshipRequests(activeUserId),
           supabaseService.getMentorshipSessions(activeUserId),
           supabaseService.getConversationsForUser(activeUserId),
+          supabaseService.getConnectionsForUser(activeUserId),
           supabaseService.getNotificationsForUser(activeUserId),
           supabaseService.getUserPreferences(activeUserId),
           supabaseService.getTasksForUser(activeUserId),
@@ -3735,6 +3741,7 @@ class DemoStore {
         this.state.requests = this.mergeById(this.state.requests, remoteReqs || [], true);
         this.state.sessions = this.mergeById(this.state.sessions, remoteSessions || [], true);
         this.state.conversations = this.mergeById(this.state.conversations, remoteConvs || [], true);
+        this.state.connections = this.mergeById(this.state.connections || [], remoteConnections || [], true);
         this.state.notifications = this.mergeById(this.state.notifications, remoteNotifs || [], true);
         this.state.tasks = this.mergeById(this.state.tasks || [], remoteTasks || [], true);
         this.state.goals = this.mergeById(this.state.goals || [], remoteGoals || [], true);
@@ -3845,6 +3852,65 @@ class DemoStore {
     return 'none';
   }
 
+  public isConnectedWith(userId1?: string | null, userId2?: string | null): boolean {
+    if (!userId1 || !userId2 || userId1 === userId2) return false;
+    return this.getConnectionStatus(userId1, userId2) === 'connected';
+  }
+
+  public receiveExternalConnection(raw: any): LinkedInConnection | null {
+    if (!raw || !raw.requester_id || !raw.receiver_id) return null;
+    if (!this.state.connections) this.state.connections = [];
+
+    const existing = this.state.connections.find(
+      (c) =>
+        c.id === raw.id ||
+        (c.requester_id === raw.requester_id && c.receiver_id === raw.receiver_id) ||
+        (c.requester_id === raw.receiver_id && c.receiver_id === raw.requester_id)
+    );
+
+    const normalized: LinkedInConnection = {
+      id: raw.id || existing?.id || this.buildDeterministicPairId('dreamconnect-conn', raw.requester_id, raw.receiver_id),
+      requester_id: raw.requester_id,
+      receiver_id: raw.receiver_id,
+      status: raw.status || 'pending',
+      created_at: raw.created_at || existing?.created_at || new Date().toISOString(),
+      note: raw.note,
+    };
+
+    if (existing) {
+      const prevStatus = existing.status;
+      Object.assign(existing, normalized);
+      if (prevStatus !== 'accepted' && normalized.status === 'accepted') {
+        const receiver = this.getProfile(normalized.receiver_id);
+        this.addNotification({
+          recipient_id: normalized.requester_id,
+          type: 'connection_accepted',
+          title: 'Connection Accepted!',
+          body: `${receiver?.full_name || 'Your contact'} accepted your connection request. Chat & Calls are now unlocked.`,
+          related_entity_type: 'connection',
+          related_entity_id: normalized.id,
+        });
+      }
+      this.persist();
+      return existing;
+    }
+
+    this.state.connections.unshift(normalized);
+    if (normalized.status === 'pending') {
+      const requester = this.getProfile(normalized.requester_id);
+      this.addNotification({
+        recipient_id: normalized.receiver_id,
+        type: 'connection_request',
+        title: 'New Connection Request',
+        body: `${requester?.full_name || 'A DreamConnect member'} sent you a connection request.`,
+        related_entity_type: 'connection',
+        related_entity_id: normalized.id,
+      });
+    }
+    this.persist();
+    return normalized;
+  }
+
   public sendConnectionRequest(requesterId: string, receiverId: string, note?: string) {
     if (!this.state.connections) this.state.connections = [];
     const existing = this.state.connections.find(
@@ -3854,15 +3920,18 @@ class DemoStore {
     );
     if (existing) {
       if (existing.status === 'ignored') {
+        existing.requester_id = requesterId;
+        existing.receiver_id = receiverId;
         existing.status = 'pending';
         existing.note = note;
+        void supabaseService.upsertConnection(existing, receiverId);
         this.persist();
       }
       return existing;
     }
 
     const conn: LinkedInConnection = {
-      id: 'conn-' + Date.now(),
+      id: this.buildDeterministicPairId('dreamconnect-conn', requesterId, receiverId),
       requester_id: requesterId,
       receiver_id: receiverId,
       status: 'pending',
@@ -3875,12 +3944,13 @@ class DemoStore {
     this.addNotification({
       recipient_id: receiverId,
       type: 'connection_request',
-      title: 'New Connection Request 🤝',
-      body: `${requester?.full_name || 'An Atria alum'} invited you to connect on DreamConnect.`,
+      title: 'New Connection Request',
+      body: `${requester?.full_name || 'A DreamConnect member'} invited you to connect on DreamConnect.`,
       related_entity_type: 'connection',
       related_entity_id: conn.id,
     });
 
+    void supabaseService.upsertConnection(conn, receiverId);
     this.persist();
     return conn;
   }
@@ -3893,11 +3963,12 @@ class DemoStore {
       this.addNotification({
         recipient_id: conn.requester_id,
         type: 'connection_accepted',
-        title: 'Connection Accepted! 🎉',
-        body: `${receiver?.full_name || 'An Atria member'} accepted your connection request. Say hello!`,
+        title: 'Connection Accepted!',
+        body: `${receiver?.full_name || 'A DreamConnect member'} accepted your connection request. Chat & Calls are now unlocked!`,
         related_entity_type: 'connection',
         related_entity_id: conn.id,
       });
+      void supabaseService.upsertConnection(conn, conn.requester_id);
       this.persist();
     }
     return conn;
@@ -3907,6 +3978,7 @@ class DemoStore {
     const conn = (this.state.connections || []).find((c) => c.id === connectionId);
     if (conn) {
       conn.status = 'ignored';
+      void supabaseService.upsertConnection(conn, conn.requester_id);
       this.persist();
     }
     return conn;

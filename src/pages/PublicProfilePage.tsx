@@ -156,60 +156,91 @@ export const PublicProfilePage: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 {!isOwnProfile ? (
                   <>
-                    <button
-                      type="button"
-                      onClick={handleConnect}
-                      disabled={connectionStatus === 'connected' || connectionStatus === 'pending_sent'}
-                      className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs ${
-                        connectionStatus === 'connected'
-                          ? 'bg-[#141414] dark:bg-slate-800 text-[#A1A1AA] cursor-default'
-                          : connectionStatus === 'pending_sent'
-                          ? 'bg-[#141414] dark:bg-indigo-950/60 text-[#C7FF4A] dark:text-indigo-400 border border-[#C7FF4A]/30 dark:border-indigo-800'
-                          : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                      }`}
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      <span>
-                        {connectionStatus === 'connected'
-                          ? 'Connected'
-                          : connectionStatus === 'pending_sent'
-                          ? 'Invitation Pending'
-                          : '+ Connect'}
+                    {connectionStatus === 'pending_received' ? (
+                      (() => {
+                        const incoming = demoStore
+                          .getPendingInvitations(currentUserId)
+                          .find((c) => c.requester_id === targetId);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (incoming) {
+                                demoStore.acceptConnection(incoming.id);
+                                toast.celebrate('Connection accepted! Chat & Calls are now unlocked.');
+                              }
+                            }}
+                            className="px-4 py-2 rounded-full text-xs font-bold bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Accept Connection</span>
+                          </button>
+                        );
+                      })()
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleConnect}
+                        disabled={connectionStatus === 'connected' || connectionStatus === 'pending_sent'}
+                        className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs ${
+                          connectionStatus === 'connected'
+                            ? 'bg-[#141414] dark:bg-slate-800 text-[#a5f3a8] cursor-default'
+                            : connectionStatus === 'pending_sent'
+                            ? 'bg-[#141414] dark:bg-indigo-950/60 text-[#C7FF4A] dark:text-indigo-400 border border-[#C7FF4A]/30 dark:border-indigo-800 cursor-default'
+                            : 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
+                        }`}
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        <span>
+                          {connectionStatus === 'connected'
+                            ? 'Connected'
+                            : connectionStatus === 'pending_sent'
+                            ? 'Invitation Pending'
+                            : '+ Connect'}
+                        </span>
+                      </button>
+                    )}
+
+                    {connectionStatus === 'connected' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const myId = authProfile?.id || user?.id;
+                            if (!myId) return;
+                            const conv = demoStore.getOrCreateConversation(myId, targetProfile.id);
+                            const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
+                            navigate(`${base}?conv=${conv.id}&peer=${targetProfile.id}`);
+                          }}
+                          className="px-4 py-2 rounded-full text-xs font-bold bg-[#0C0C0C] border border-[#262626] dark:border-slate-700 text-[#D4D4D8] dark:text-slate-200 hover:bg-[#141414] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                        >
+                          <MessageSquare className="w-4 h-4" />
+                          <span>Message</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void startCall(targetProfile, 'audio')}
+                          className="px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                        >
+                          <Phone className="w-4 h-4" />
+                          <span>Call</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void startCall(targetProfile, 'video')}
+                          className="px-3.5 py-2 rounded-full text-xs font-bold bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                        >
+                          <Video className="w-4 h-4" />
+                          <span>Video Call</span>
+                        </button>
+                      </>
+                    ) : (
+                      <span className="px-3 py-1.5 rounded-full text-[11px] font-mono bg-[#141414] border border-[#262626] text-[#A1A1AA]">
+                        Connect to unlock Chat &amp; Calls
                       </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const myId = authProfile?.id || user?.id;
-                        if (!myId) return;
-                        const conv = demoStore.getOrCreateConversation(myId, targetProfile.id);
-                        const base = role === 'mentor' ? '/mentor/messages' : '/student/messages';
-                        navigate(`${base}?conv=${conv.id}&peer=${targetProfile.id}`);
-                      }}
-                      className="px-4 py-2 rounded-full text-xs font-bold bg-[#0C0C0C] border border-[#262626] dark:border-slate-700 text-[#D4D4D8] dark:text-slate-200 hover:bg-[#141414] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      <span>Message</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void startCall(targetProfile, 'audio')}
-                      className="px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                    >
-                      <Phone className="w-4 h-4" />
-                      <span>Call</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void startCall(targetProfile, 'video')}
-                      className="px-3.5 py-2 rounded-full text-xs font-bold bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                    >
-                      <Video className="w-4 h-4" />
-                      <span>Video Call</span>
-                    </button>
+                    )}
 
                     {targetMentor && (
                       <Link

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { demoStore } from '../services/demoStore';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import type { Profile } from '../types/database';
@@ -385,6 +386,13 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (peer.id === user.id) {
         toast.info('Select another DreamConnect member to start a call.');
+        return;
+      }
+      if (!demoStore.isConnectedWith(user.id, peer.id)) {
+        toast.error(
+          `Connect with ${peer.full_name} first. Audio and video calls unlock after your connection is accepted.`,
+          'Connection Required'
+        );
         return;
       }
       if (callStateRef.current) {

@@ -233,4 +233,21 @@ describe('DreamConnect Core System Tests', () => {
       demoStore.getState().connections.some((c) => c.requester_id === mentorId || c.receiver_id === mentorId)
     ).toBe(false);
   });
+
+  // 12. Connection Gate: Requests Reach Recipient & Unlock Chat/Calls Only After Acceptance
+  it('should gate chat/calls until connection request is accepted', () => {
+    const alice = '11110000-0000-4000-a000-000000000001';
+    const bob = '22220000-0000-4000-a000-000000000002';
+
+    expect(demoStore.isConnectedWith(alice, bob)).toBe(false);
+
+    const req = demoStore.sendConnectionRequest(alice, bob);
+    expect(req.status).toBe('pending');
+    expect(demoStore.isConnectedWith(alice, bob)).toBe(false);
+    expect(demoStore.getPendingInvitations(bob).some((inv) => inv.id === req.id)).toBe(true);
+
+    demoStore.acceptConnection(req.id);
+    expect(demoStore.isConnectedWith(alice, bob)).toBe(true);
+    expect(demoStore.getConnectionStatus(bob, alice)).toBe('connected');
+  });
 });

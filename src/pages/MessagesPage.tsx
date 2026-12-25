@@ -18,9 +18,11 @@ import {
   Search,
   RefreshCw,
   UserPlus,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCall } from '../context/CallContext';
+import { useToast } from '../context/ToastContext';
 import { demoStore } from '../services/demoStore';
 import { supabaseService } from '../services/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -28,6 +30,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 export const MessagesPage: React.FC = () => {
   const { user, authMode } = useAuth();
   const { startCall } = useCall();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const isSafeguardedSandbox = !user || authMode !== 'supabase' || !isSupabaseConfigured;
   const state = demoStore.getState();
@@ -300,62 +303,105 @@ export const MessagesPage: React.FC = () => {
                     No active contacts match your search.
                   </div>
                 ) : (
-                  availableContacts.map((person) => (
-                    <div
-                      key={person.id}
-                      className="p-3 flex items-center justify-between gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => startDirectChat(person.id)}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                      >
-                        <img
-                          src={
-                            person.avatar_path ||
-                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
-                          }
-                          alt={person.full_name}
-                          className="w-9 h-9 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[var(--text-primary)] truncate">
-                            {person.full_name}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-muted)] truncate">
-                            {person.headline || person.department}
-                          </p>
-                        </div>
-                      </button>
+                  availableContacts.map((person) => {
+                    const connStatus = user ? demoStore.getConnectionStatus(user.id, person.id) : 'none';
+                    const isConn = connStatus === 'connected';
+                    const incomingReq =
+                      connStatus === 'pending_received' && user
+                        ? demoStore.getPendingInvitations(user.id).find((c) => c.requester_id === person.id)
+                        : null;
 
-                      <div className="flex items-center gap-1 shrink-0">
+                    return (
+                      <div
+                        key={person.id}
+                        className="p-3 flex items-center justify-between gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                      >
                         <button
                           type="button"
-                          onClick={() => startDirectChat(person.id)}
-                          title="Message"
-                          className="p-1.5 rounded-lg surface-inset text-[var(--text-accent)] hover:opacity-80 cursor-pointer"
+                          onClick={() => isConn && startDirectChat(person.id)}
+                          className={`flex items-center gap-2.5 min-w-0 flex-1 text-left ${
+                            isConn ? 'cursor-pointer' : 'cursor-default'
+                          }`}
                         >
-                          <MessageSquare className="w-3.5 h-3.5" />
+                          <img
+                            src={
+                              person.avatar_path ||
+                              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120'
+                            }
+                            alt={person.full_name}
+                            className="w-9 h-9 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                              {person.full_name}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">
+                              {person.headline || person.department}
+                            </p>
+                          </div>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void startCall(person, 'audio')}
-                          title="Audio Call"
-                          className="p-1.5 rounded-lg surface-inset text-emerald-500 hover:opacity-80 cursor-pointer"
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void startCall(person, 'video')}
-                          title="Video Call"
-                          className="p-1.5 rounded-lg surface-inset text-sky-400 hover:opacity-80 cursor-pointer"
-                        >
-                          <Video className="w-3.5 h-3.5" />
-                        </button>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isConn ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => startDirectChat(person.id)}
+                                title="Message"
+                                className="p-1.5 rounded-lg surface-inset text-[var(--text-accent)] hover:opacity-80 cursor-pointer"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void startCall(person, 'audio')}
+                                title="Audio Call"
+                                className="p-1.5 rounded-lg surface-inset text-emerald-500 hover:opacity-80 cursor-pointer"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void startCall(person, 'video')}
+                                title="Video Call"
+                                className="p-1.5 rounded-lg surface-inset text-sky-400 hover:opacity-80 cursor-pointer"
+                              >
+                                <Video className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          ) : connStatus === 'pending_received' && incomingReq ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                demoStore.acceptConnection(incomingReq.id);
+                                toast.celebrate(`Connected with ${person.full_name}! Chat & Calls unlocked.`);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-[#22c55e] text-[#07110b] text-[11px] font-bold cursor-pointer"
+                            >
+                              Accept
+                            </button>
+                          ) : connStatus === 'pending_sent' ? (
+                            <span className="px-2 py-1 rounded-lg surface-inset text-[10px] font-mono text-[var(--text-muted)]">
+                              Pending
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!user) return;
+                                demoStore.sendConnectionRequest(user.id, person.id);
+                                toast.info(`Connection request sent to ${person.full_name}`);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg surface-inset text-[11px] font-semibold text-[var(--text-accent)] hover:opacity-85 cursor-pointer"
+                            >
+                              <UserPlus className="w-3 h-3" />
+                              <span>Connect</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )
               ) : myConversations.length === 0 ? (
                 <div className="p-5 text-center space-y-3">
@@ -447,22 +493,35 @@ export const MessagesPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => void startCall(activeConversation.otherUser, 'audio')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-inset text-xs font-semibold text-emerald-500 hover:opacity-85 transition-all cursor-pointer"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Audio Call</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void startCall(activeConversation.otherUser, 'video')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-xs font-bold text-[#07110b] transition-all cursor-pointer"
-                    >
-                      <Video className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Video Call</span>
-                    </button>
+                    {(() => {
+                      const peerConnected = user
+                        ? demoStore.isConnectedWith(user.id, activeConversation.otherUser.id)
+                        : false;
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            disabled={!peerConnected}
+                            onClick={() => void startCall(activeConversation.otherUser, 'audio')}
+                            title={peerConnected ? 'Start Audio Call' : 'Connect first to enable Audio Call'}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-inset text-xs font-semibold text-emerald-500 hover:opacity-85 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Audio Call</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!peerConnected}
+                            onClick={() => void startCall(activeConversation.otherUser, 'video')}
+                            title={peerConnected ? 'Start Video Call' : 'Connect first to enable Video Call'}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-[#07110b] transition-all cursor-pointer"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Video Call</span>
+                          </button>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -546,7 +605,7 @@ export const MessagesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* ASIP Safeguarding Lock in Unauthenticated Demo Mode / Direct Chat Form for Signed-In Supabase Users */}
+                {/* ASIP Safeguarding Lock OR Connection Gate OR Direct Chat Input */}
                 {isSafeguardedSandbox ? (
                   <div className="p-4 border-t border-emerald-500/30 bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-2.5 text-xs">
@@ -558,7 +617,7 @@ export const MessagesPage: React.FC = () => {
                         </p>
                         <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                           In sandbox/ASIP demo mode, direct messaging is locked so guidance flows through Facilitator
-                          Moderation. Signed-in DreamConnect cloud accounts can chat and call directly.
+                          Moderation. Signed-in DreamConnect cloud accounts can chat and call directly after connecting.
                         </p>
                       </div>
                     </div>
@@ -569,6 +628,63 @@ export const MessagesPage: React.FC = () => {
                       Go to Phase 2 Moderated Requests
                     </Link>
                   </div>
+                ) : !demoStore.isConnectedWith(user?.id, activeConversation.otherUser.id) ? (
+                  (() => {
+                    const peerId = activeConversation.otherUser.id;
+                    const peerName = activeConversation.otherUser.full_name;
+                    const status = user ? demoStore.getConnectionStatus(user.id, peerId) : 'none';
+                    const incoming =
+                      status === 'pending_received' && user
+                        ? demoStore.getPendingInvitations(user.id).find((c) => c.requester_id === peerId)
+                        : null;
+
+                    return (
+                      <div className="p-4 border-t border-amber-500/30 bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5 text-xs">
+                          <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-semibold text-[var(--text-primary)]">
+                              Connect First to Chat &amp; Call with {peerName}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                              Direct messaging, audio calls, and video calls unlock automatically once your connection request is accepted.
+                            </p>
+                          </div>
+                        </div>
+
+                        {status === 'pending_received' && incoming ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              demoStore.acceptConnection(incoming.id);
+                              toast.celebrate(`Connected with ${peerName}! Chat & Calls are now unlocked.`);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] text-xs font-bold shrink-0 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Accept Request</span>
+                          </button>
+                        ) : status === 'pending_sent' ? (
+                          <span className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl surface-inset text-xs font-mono text-amber-300 shrink-0">
+                            Connection Request Pending
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!user) return;
+                              demoStore.sendConnectionRequest(user.id, peerId);
+                              toast.info(`Connection request sent to ${peerName}`);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] text-xs font-bold shrink-0 cursor-pointer"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>Send Connect Request</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : (
                   <form
                     onSubmit={handleSendMessage}
