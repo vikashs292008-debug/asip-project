@@ -381,9 +381,17 @@ export const MessagesPage: React.FC = () => {
                               Accept
                             </button>
                           ) : connStatus === 'pending_sent' ? (
-                            <span className="px-2 py-1 rounded-lg surface-inset text-[10px] font-mono text-[var(--text-muted)]">
-                              Pending
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!user) return;
+                                demoStore.cancelConnectionRequest(user.id, person.id);
+                                toast.info(`Cancelled connection request to ${person.full_name}`);
+                              }}
+                              className="px-2 py-1 rounded-lg surface-inset border border-amber-500/40 text-[10px] font-mono text-amber-300 hover:bg-amber-500/15 cursor-pointer"
+                            >
+                              Undo
+                            </button>
                           ) : (
                             <button
                               type="button"
@@ -665,9 +673,17 @@ export const MessagesPage: React.FC = () => {
                             <span>Accept Request</span>
                           </button>
                         ) : status === 'pending_sent' ? (
-                          <span className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl surface-inset text-xs font-mono text-amber-300 shrink-0">
-                            Connection Request Pending
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!user) return;
+                              demoStore.cancelConnectionRequest(user.id, peerId);
+                              toast.info(`Cancelled connection request to ${peerName}`);
+                            }}
+                            className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl surface-inset border border-amber-500/40 text-xs font-mono text-amber-300 hover:bg-amber-500/15 shrink-0 cursor-pointer"
+                          >
+                            Request Pending • Undo
+                          </button>
                         ) : (
                           <button
                             type="button"

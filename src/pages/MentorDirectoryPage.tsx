@@ -464,26 +464,28 @@ export const MentorDirectoryPage: React.FC = () => {
                           </button>
                         );
                       }
-                      return (
+                      return connStatus === 'pending_sent' ? (
                         <button
                           type="button"
-                          disabled={connStatus === 'pending_sent'}
+                          onClick={() => {
+                            demoStore.cancelConnectionRequest(user.id, p.id);
+                            toast.info(`Cancelled connection request to ${p.full_name}`);
+                          }}
+                          className="w-full py-1.5 px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-[11px] font-semibold text-amber-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Request Pending • Undo</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
                           onClick={() => {
                             demoStore.sendConnectionRequest(user.id, p.id);
                             toast.info(`Connection request sent to ${p.full_name}`);
                           }}
-                          className={`w-full py-1.5 px-3 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 ${
-                            connStatus === 'pending_sent'
-                              ? 'bg-[#C7FF4A]/10 border-[#C7FF4A]/30 text-[#C7FF4A] cursor-default'
-                              : 'bg-[#141414] border-[#262626] hover:border-[#22c55e] text-[#a5f3a8] cursor-pointer'
-                          }`}
+                          className="w-full py-1.5 px-3 rounded-lg border bg-[#141414] border-[#262626] hover:border-[#22c55e] text-[11px] font-semibold text-[#a5f3a8] flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <UserPlus className="w-3.5 h-3.5" />
-                          <span>
-                            {connStatus === 'pending_sent'
-                              ? 'Request Pending (Chat/Call Locked)'
-                              : 'Connect to Chat & Call'}
-                          </span>
+                          <span>Connect to Chat &amp; Call</span>
                         </button>
                       );
                     })()}

@@ -947,6 +947,22 @@ class SupabaseService {
     }
   }
 
+  public async deleteConnection(connectionId: string, notifyUserId?: string): Promise<boolean> {
+    if (!isSupabaseConfigured) return false;
+    if (notifyUserId) {
+      void this.sendBroadcast(`dreamconnect_inbox_${notifyUserId}`, 'connection_removed', {
+        id: connectionId,
+      });
+    }
+    if (!isValidUuid(connectionId)) return false;
+    try {
+      const { error } = await supabase.from('user_connections').delete().eq('id', connectionId);
+      return !error;
+    } catch {
+      return false;
+    }
+  }
+
   public async getConversationsForUser(userId: string): Promise<Conversation[]> {
     if (!isSupabaseConfigured || !isValidUuid(userId)) return [];
     try {
@@ -1013,8 +1029,17 @@ class SupabaseService {
       'mentor_approved',
       'feedback_received',
       'announcement',
+      'connection_request',
+      'connection_accepted',
     ]);
     const safeType = allowedTypes.has(notif.type) ? notif.type : 'announcement';
+
+    // Always broadcast live to recipient's inbox so notifications appear instantaneously
+    void this.sendBroadcast(`dreamconnect_inbox_${notif.recipient_id}`, 'notification_received', {
+      ...notif,
+      type: notif.type || safeType,
+    });
+
     try {
       const { error } = await supabase.from('notifications').upsert({
         id: isValidUuid(notif.id) ? notif.id : crypto.randomUUID(),
@@ -1352,7 +1377,9 @@ class SupabaseService {
   public subscribeToUserInbox(
     userId: string,
     onMessage: (msg: any) => void,
-    onConnection?: (conn: any) => void
+    onConnection?: (conn: any) => void,
+    onNotification?: (notif: any) => void,
+    onConnectionRemoved?: (connId: string) => void
   ) {
     if (!isSupabaseConfigured || !userId) return () => {};
     const channel = supabase
@@ -1365,10 +1392,21 @@ class SupabaseService {
       .on('broadcast', { event: 'connection_update' }, ({ payload }) => {
         if (payload && onConnection) onConnection(payload);
       })
+      .on('broadcast', { event: 'connection_removed' }, ({ payload }) => {
+        if (payload?.id && onConnectionRemoved) onConnectionRemoved(String(payload.id));
+      })
+      .on('broadcast', { event: 'notification_received' }, ({ payload }) => {
+        if (payload && onNotification) onNotification(payload);
+      })
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_connections' },
         (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const oldRow = payload.old as any;
+            if (oldRow?.id && onConnectionRemoved) onConnectionRemoved(String(oldRow.id));
+            return;
+          }
           const row = payload.new as any;
           if (row && onConnection && (row.requester_id === userId || row.receiver_id === userId)) {
             onConnection(row);

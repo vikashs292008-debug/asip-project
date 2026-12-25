@@ -293,6 +293,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
       (conn) => {
         demoStore.receiveExternalConnection(conn);
+      },
+      (notif) => {
+        demoStore.receiveExternalNotification(notif);
+      },
+      (removedConnId) => {
+        demoStore.receiveExternalConnectionRemoved(removedConnId);
       }
     );
     return () => {

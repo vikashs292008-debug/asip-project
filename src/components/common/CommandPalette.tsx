@@ -79,6 +79,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const coreModules = [
     { label: 'ASIP Task 3 Prototype — Monthly Digest, Moderation & Resources', path: '/asip', icon: Sparkles, roles: ['student', 'mentor', 'admin'] },
     { label: 'Overview — Personalized Dashboard', path: overviewPath, icon: LayoutDashboard, roles: ['student', 'mentor', 'admin'] },
+    { label: 'Find People — Peers, Mentors & Matches', path: '/find-people', icon: Users, roles: ['student', 'mentor', 'admin'] },
     { label: 'Mentorship Hub — Discovery, Booking & Sessions', path: '/mentorship', icon: Users, roles: ['student', 'mentor', 'admin'] },
     { label: 'Career Growth Hub — Growth Intelligence, Roadmap & Jobs', path: '/career', icon: Compass, roles: ['student', 'mentor', 'admin'] },
     { label: 'Professional Community — Discussions, Q&A & Stories', path: '/community', icon: MessagesSquare, roles: ['student', 'mentor', 'admin'] },

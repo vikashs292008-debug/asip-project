@@ -250,4 +250,25 @@ describe('DreamConnect Core System Tests', () => {
     expect(demoStore.isConnectedWith(alice, bob)).toBe(true);
     expect(demoStore.getConnectionStatus(bob, alice)).toBe('connected');
   });
+
+  // 13. Undo Mistaken Connect Request & Track User Likes for Suggestions
+  it('should undo pending connection requests and track liked post IDs per user', () => {
+    const alice = '11110000-0000-4000-a000-000000000010';
+    const charlie = '22220000-0000-4000-a000-000000000020';
+
+    const req = demoStore.sendConnectionRequest(alice, charlie);
+    expect(demoStore.getConnectionStatus(alice, charlie)).toBe('pending_sent');
+    expect(demoStore.getPendingInvitations(charlie).some((inv) => inv.id === req.id)).toBe(true);
+
+    const undone = demoStore.cancelConnectionRequest(alice, charlie);
+    expect(undone).toBe(true);
+    expect(demoStore.getConnectionStatus(alice, charlie)).toBe('none');
+    expect(demoStore.getPendingInvitations(charlie).some((inv) => inv.id === req.id)).toBe(false);
+
+    const firstPost = demoStore.getState().posts[0];
+    if (firstPost) {
+      demoStore.togglePostReaction(firstPost.id, alice, 'like');
+      expect(demoStore.getLikedPostIds(alice)).toContain(firstPost.id);
+    }
+  });
 });

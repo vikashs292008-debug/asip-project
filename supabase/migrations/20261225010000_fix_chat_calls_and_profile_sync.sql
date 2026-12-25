@@ -122,6 +122,31 @@ TO authenticated
 USING (requester_id = auth.uid() OR receiver_id = auth.uid() OR public.is_admin())
 WITH CHECK (requester_id = auth.uid() OR receiver_id = auth.uid() OR public.is_admin());
 
+DROP POLICY IF EXISTS "Requester can undo pending connection" ON public.user_connections;
+CREATE POLICY "Requester can undo pending connection"
+ON public.user_connections FOR DELETE
+TO authenticated
+USING (requester_id = auth.uid() OR receiver_id = auth.uid() OR public.is_admin());
+
+-- 4b. Allow authenticated users to dispatch notifications (including connection requests & acceptances)
+ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
+ALTER TABLE public.notifications
+    ADD CONSTRAINT notifications_type_check CHECK (
+        type IN (
+            'request_received', 'request_accepted', 'request_declined',
+            'session_scheduled', 'session_cancelled', 'new_message',
+            'opportunity_approved', 'opportunity_rejected', 'event_reminder',
+            'mentor_approved', 'feedback_received', 'announcement',
+            'connection_request', 'connection_accepted'
+        )
+    );
+
+DROP POLICY IF EXISTS "Authenticated users can send notifications" ON public.notifications;
+CREATE POLICY "Authenticated users can send notifications"
+ON public.notifications FOR INSERT
+TO authenticated
+WITH CHECK (auth.uid() IS NOT NULL);
+
 -- 5. Ensure Realtime broadcasts INSERT/UPDATE/DELETE changes cleanly
 DO $$
 DECLARE

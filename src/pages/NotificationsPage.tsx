@@ -20,8 +20,9 @@ export const NotificationsPage: React.FC = () => {
   const [filterTab, setFilterTab] = useState<'all' | 'network' | 'mentorship' | 'jobs'>('all');
 
   useEffect(() => {
+    void demoStore.syncIfStale(user?.id, 3000);
     return demoStore.subscribe(() => setStoreTick((t) => t + 1));
-  }, []);
+  }, [user?.id]);
 
   const state = demoStore.getState();
   const currentUserId = user?.id || '20000000-0000-0000-0000-000000000001';
@@ -137,14 +138,49 @@ export const NotificationsPage: React.FC = () => {
 
                     <p className="text-xs text-[#A1A1AA] leading-relaxed">{n.body}</p>
 
-                    <div className="pt-2 flex items-center gap-2">
+                    <div className="pt-2 flex flex-wrap items-center gap-2">
                       {n.type.includes('connection') ? (
-                        <Link
-                          to="/community?tab=network"
-                          className="px-3 py-1 rounded-lg text-xs font-bold bg-[#C7FF4A] text-[#050505] hover:bg-[#b8f53a]"
-                        >
-                          View Network
-                        </Link>
+                        (() => {
+                          const pendingInv = demoStore
+                            .getPendingInvitations(currentUserId)
+                            .find((inv) => inv.id === n.related_entity_id);
+                          if (pendingInv) {
+                            return (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    demoStore.acceptConnection(pendingInv.id);
+                                    demoStore.markNotificationAsRead(n.id);
+                                    toast.celebrate('Connection accepted! Chat & Calls unlocked.');
+                                  }}
+                                  className="px-3 py-1 rounded-lg text-xs font-bold bg-[#22c55e] text-[#07110b] hover:bg-[#16a34a] cursor-pointer"
+                                >
+                                  Accept Connection
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    demoStore.ignoreConnection(pendingInv.id);
+                                    demoStore.markNotificationAsRead(n.id);
+                                    toast.info('Connection request ignored.');
+                                  }}
+                                  className="px-3 py-1 rounded-lg text-xs font-semibold bg-[#141414] border border-[#262626] text-[#A1A1AA] hover:text-white cursor-pointer"
+                                >
+                                  Ignore
+                                </button>
+                              </>
+                            );
+                          }
+                          return (
+                            <Link
+                              to="/find-people"
+                              className="px-3 py-1 rounded-lg text-xs font-bold bg-[#C7FF4A] text-[#050505] hover:bg-[#b8f53a]"
+                            >
+                              Find People &amp; Network
+                            </Link>
+                          );
+                        })()
                       ) : n.type.includes('session') ? (
                         <Link
                           to="/mentorship?tab=sessions"

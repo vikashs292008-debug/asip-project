@@ -11,6 +11,7 @@ import {
   Phone,
   Video,
   RefreshCw,
+  Undo2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCall } from '../context/CallContext';
@@ -376,27 +377,31 @@ export const MyNetworkPage: React.FC = () => {
                                 </div>
                               );
                             })()
+                          ) : connStatus === 'pending_sent' ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                demoStore.cancelConnectionRequest(currentUserId, alum.id);
+                                toast.info(`Cancelled connection request to ${alum.full_name}`);
+                              }}
+                              className="w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer"
+                            >
+                              <Undo2 className="w-3.5 h-3.5" />
+                              <span>Request Sent • Undo</span>
+                            </button>
                           ) : (
                             <button
                               type="button"
                               onClick={() => handleConnect(alum.id)}
-                              disabled={connStatus === 'connected' || connStatus === 'pending_sent'}
+                              disabled={connStatus === 'connected'}
                               className={`w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                                 connStatus === 'connected'
                                   ? 'bg-[#0C0C0C] text-[#a5f3a8] border border-emerald-500/30 cursor-default'
-                                  : connStatus === 'pending_sent'
-                                  ? 'bg-[#C7FF4A]/10 text-[#C7FF4A] border border-[#C7FF4A]/30 cursor-default'
                                   : 'bg-[#0C0C0C] border border-[#C7FF4A]/40 text-[#C7FF4A] hover:bg-[#C7FF4A] hover:text-[#050505]'
                               }`}
                             >
                               <UserPlus className="w-3.5 h-3.5" />
-                              <span>
-                                {connStatus === 'connected'
-                                  ? 'Connected'
-                                  : connStatus === 'pending_sent'
-                                  ? 'Request Sent'
-                                  : 'Connect'}
-                              </span>
+                              <span>{connStatus === 'connected' ? 'Connected' : 'Connect'}</span>
                             </button>
                           )}
 

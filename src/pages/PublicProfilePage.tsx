@@ -177,27 +177,30 @@ export const PublicProfilePage: React.FC = () => {
                           </button>
                         );
                       })()
+                    ) : connectionStatus === 'pending_sent' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          demoStore.cancelConnectionRequest(currentUserId, targetId);
+                          toast.info(`Cancelled connection request to ${targetProfile.full_name}`);
+                        }}
+                        className="px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 cursor-pointer transition-colors"
+                      >
+                        <span>Request Sent • Undo</span>
+                      </button>
                     ) : (
                       <button
                         type="button"
                         onClick={handleConnect}
-                        disabled={connectionStatus === 'connected' || connectionStatus === 'pending_sent'}
+                        disabled={connectionStatus === 'connected'}
                         className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs ${
                           connectionStatus === 'connected'
                             ? 'bg-[#141414] dark:bg-slate-800 text-[#a5f3a8] cursor-default'
-                            : connectionStatus === 'pending_sent'
-                            ? 'bg-[#141414] dark:bg-indigo-950/60 text-[#C7FF4A] dark:text-indigo-400 border border-[#C7FF4A]/30 dark:border-indigo-800 cursor-default'
                             : 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
                         }`}
                       >
                         <UserPlus className="w-4 h-4" />
-                        <span>
-                          {connectionStatus === 'connected'
-                            ? 'Connected'
-                            : connectionStatus === 'pending_sent'
-                            ? 'Invitation Pending'
-                            : '+ Connect'}
-                        </span>
+                        <span>{connectionStatus === 'connected' ? 'Connected' : '+ Connect'}</span>
                       </button>
                     )}
 

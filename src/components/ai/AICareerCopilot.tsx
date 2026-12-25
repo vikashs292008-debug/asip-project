@@ -336,7 +336,7 @@ export const AICareerCopilot: React.FC = () => {
       tags: ['AI-Copilot', activeMode.toUpperCase()],
       subtasks: [],
     });
-    toast.success(`Task added to Kanban (+25 XP): "${cleanTitle.slice(0, 36)}..."`);
+    toast.success(`Saved to Action Items (+25 XP): "${cleanTitle.slice(0, 36)}..."`);
   };
 
   const handleCopyText = (msgId: string, text: string) => {
@@ -742,7 +742,7 @@ export const AICareerCopilot: React.FC = () => {
                             type="button"
                             onClick={() => handleCreateTaskFromReply(m.text)}
                             className="text-[10px] text-zinc-300 hover:text-white flex items-center gap-1 transition-colors font-mono cursor-pointer"
-                            title="Turn top action item into a Kanban task"
+                            title="Save top action item to your checklist"
                           >
                             <CheckSquare className="w-3 h-3" />
                             <span>+ Add Task</span>

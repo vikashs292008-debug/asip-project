@@ -33,6 +33,7 @@ const CareerGrowthHubPage = lazy(() => import('./pages/hubs/CareerGrowthHubPage'
 const CommunityHubPage = lazy(() => import('./pages/hubs/CommunityHubPage').then((m) => ({ default: m.CommunityHubPage })));
 const CollaborationHubPage = lazy(() => import('./pages/hubs/CollaborationHubPage').then((m) => ({ default: m.CollaborationHubPage })));
 const MessagesHubPage = lazy(() => import('./pages/hubs/MessagesHubPage').then((m) => ({ default: m.MessagesHubPage })));
+const FindPeoplePage = lazy(() => import('./pages/FindPeoplePage').then((m) => ({ default: m.FindPeoplePage })));
 
 const MentorDetailPage = lazy(() => import('./pages/MentorDetailPage').then((m) => ({ default: m.MentorDetailPage })));
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
@@ -145,7 +146,8 @@ export function App() {
                       <Route path="/habits" element={<Navigate to="/career?tab=execution" replace />} />
                       <Route path="/planner" element={<Navigate to="/career?tab=execution" replace />} />
 
-                      {/* Module 4: Professional Community */}
+                      {/* Module 4: Professional Community & Find People */}
+                      <Route path="/find-people" element={guard(<FindPeoplePage />)} />
                       <Route path="/community" element={guard(<CommunityHubPage />)} />
                       <Route path="/feed" element={guard(<CommunityHubPage initialTab="discussions" />)} />
                       <Route path="/doubts" element={guard(<CommunityHubPage initialTab="qa" />)} />

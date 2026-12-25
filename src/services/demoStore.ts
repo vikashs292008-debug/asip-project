@@ -131,6 +131,7 @@ export interface AppState {
   actionItems?: MentorshipActionItem[];
   contentReports?: ContentReport[];
   postBookmarks?: Record<string, string[]>;
+  postLikesByUser?: Record<string, string[]>;
 }
 
 export const EMPTY_STATE: AppState = {
@@ -187,6 +188,7 @@ export const EMPTY_STATE: AppState = {
   actionItems: [],
   contentReports: [],
   postBookmarks: {},
+  postLikesByUser: {},
 };
 
 const INITIAL_STATE: AppState = {
@@ -2022,6 +2024,7 @@ const INITIAL_STATE: AppState = {
   actionItems: [],
   contentReports: [],
   postBookmarks: {},
+  postLikesByUser: {},
 };
 
 class DemoStore {
@@ -3788,12 +3791,16 @@ class DemoStore {
       };
     }
 
+    if (!this.state.postLikesByUser) this.state.postLikesByUser = {};
+    const userLikes = this.state.postLikesByUser[userId] || [];
+
     if (post.user_reaction === reaction) {
       // Toggle off
       post.user_reaction = undefined;
       post.is_liked = false;
       post.likes_count = Math.max(0, post.likes_count - 1);
       post.reactions_summary[reaction] = Math.max(0, (post.reactions_summary[reaction] || 1) - 1);
+      this.state.postLikesByUser[userId] = userLikes.filter((id) => id !== postId);
     } else {
       if (post.user_reaction) {
         // Change reaction type
@@ -3807,11 +3814,20 @@ class DemoStore {
       post.user_reaction = reaction;
       post.is_liked = true;
       post.reactions_summary[reaction] = (post.reactions_summary[reaction] || 0) + 1;
+      if (!userLikes.includes(postId)) {
+        this.state.postLikesByUser[userId] = [...userLikes, postId];
+      }
     }
 
     this.persist();
     // Dispatch to Supabase
     void supabaseService.togglePostLike(postId, userId, reaction);
+  }
+
+  public getLikedPostIds(userId: string): string[] {
+    const tracked = (this.state.postLikesByUser || {})[userId] || [];
+    const fallback = (this.state.posts || []).filter((p) => p.is_liked).map((p) => p.id);
+    return Array.from(new Set([...tracked, ...fallback]));
   }
 
   public toggleBookmarkPost(postId: string) {
@@ -3982,6 +3998,42 @@ class DemoStore {
       this.persist();
     }
     return conn;
+  }
+
+  public cancelConnection(connectionId: string) {
+    const conn = (this.state.connections || []).find((c) => c.id === connectionId);
+    if (!conn) return false;
+    const otherUserId = conn.receiver_id;
+    this.state.connections = (this.state.connections || []).filter((c) => c.id !== connectionId);
+    this.state.notifications = (this.state.notifications || []).filter(
+      (n) => !(n.type === 'connection_request' && n.related_entity_id === connectionId)
+    );
+    void supabaseService.deleteConnection(connectionId, otherUserId);
+    this.persist();
+    return true;
+  }
+
+  public cancelConnectionRequest(requesterId: string, receiverId: string) {
+    const conn = (this.state.connections || []).find(
+      (c) =>
+        ((c.requester_id === requesterId && c.receiver_id === receiverId) ||
+          (c.requester_id === receiverId && c.receiver_id === requesterId)) &&
+        c.status === 'pending'
+    );
+    if (!conn) return false;
+    return this.cancelConnection(conn.id);
+  }
+
+  public receiveExternalConnectionRemoved(connectionId: string) {
+    if (!connectionId) return;
+    const hadConn = (this.state.connections || []).some((c) => c.id === connectionId);
+    this.state.connections = (this.state.connections || []).filter((c) => c.id !== connectionId);
+    this.state.notifications = (this.state.notifications || []).filter(
+      (n) => !(n.type === 'connection_request' && n.related_entity_id === connectionId)
+    );
+    if (hadConn) {
+      this.persist();
+    }
   }
 
   // --- Work Experiences ---

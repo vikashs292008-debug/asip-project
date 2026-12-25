@@ -20,7 +20,6 @@ import { OpportunitiesPage } from '../OpportunitiesPage';
 import { ReferralDeskPage } from '../ReferralDeskPage';
 import { ResumeReviewPage } from '../ResumeReviewPage';
 import { InterviewPrepPage } from '../InterviewPrepPage';
-import { TaskManagerPage } from '../productivity/TaskManagerPage';
 import { GoalsTrackerPage } from '../productivity/GoalsTrackerPage';
 import { FocusModePage } from '../productivity/FocusModePage';
 import { KnowledgeVaultPage } from '../productivity/KnowledgeVaultPage';
@@ -38,7 +37,7 @@ export const CareerGrowthHubPage: React.FC<{ initialTab?: CareerHubTab }> = ({
 
   const [oppSubView, setOppSubView] = useState<'jobs' | 'referrals'>('jobs');
   const [clinicSubView, setClinicSubView] = useState<'resume' | 'interview'>('resume');
-  const [execSubView, setExecSubView] = useState<'tasks' | 'goals' | 'focus' | 'vault' | 'calendar'>('tasks');
+  const [execSubView, setExecSubView] = useState<'goals' | 'focus' | 'vault' | 'calendar'>('goals');
 
   const setTab = (tab: CareerHubTab) => setSearchParams({ tab });
 
@@ -160,7 +159,6 @@ export const CareerGrowthHubPage: React.FC<{ initialTab?: CareerHubTab }> = ({
         <div>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 flex flex-wrap items-center gap-2">
             {[
-              { id: 'tasks', label: 'Task Board', icon: CheckSquare },
               { id: 'goals', label: 'Weekly Goals', icon: Target },
               { id: 'focus', label: 'Focus Sprint', icon: Timer },
               { id: 'vault', label: 'Knowledge Vault', icon: BookOpen },
@@ -182,7 +180,6 @@ export const CareerGrowthHubPage: React.FC<{ initialTab?: CareerHubTab }> = ({
               );
             })}
           </div>
-          {execSubView === 'tasks' && <TaskManagerPage />}
           {execSubView === 'goals' && <GoalsTrackerPage />}
           {execSubView === 'focus' && <FocusModePage />}
           {execSubView === 'vault' && <KnowledgeVaultPage />}

@@ -599,15 +599,15 @@ export const StudentDashboard: React.FC = () => {
               {/* Streamlined High-Impact Workspace Tools */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Link
-                  to="/tasks"
-                  className="p-3 rounded-xl border border-[#262626] hover:border-[#C7FF4A] bg-[#141414] hover:bg-[#1a1a1a] transition-all flex items-center gap-3 group"
+                  to="/find-people"
+                  className="p-3 rounded-xl border border-[#262626] hover:border-[#22c55e] bg-[#141414] hover:bg-[#1a1a1a] transition-all flex items-center gap-3 group"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-[#0C0C0C] border border-[#262626] text-[#C7FF4A] flex items-center justify-center shrink-0">
-                    <CheckSquare className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-[#0C0C0C] border border-[#262626] text-[#a5f3a8] flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-white group-hover:text-[#C7FF4A] block">Tasks Kanban</span>
-                    <span className="text-[10px] text-[#A1A1AA] font-mono">{tasks.filter((t) => t.status !== 'completed').length} open</span>
+                    <span className="text-xs font-bold text-white group-hover:text-[#a5f3a8] block">Find People</span>
+                    <span className="text-[10px] text-[#A1A1AA] font-mono">Peers &amp; Mentors</span>
                   </div>
                 </Link>
 
@@ -660,8 +660,8 @@ export const StudentDashboard: React.FC = () => {
                       <CheckSquare className="w-4 h-4 text-[#C7FF4A]" />
                       Priority Action Items
                     </h4>
-                    <Link to="/tasks" className="text-[11px] font-semibold text-[#C7FF4A] hover:underline font-mono">
-                      Full Kanban →
+                    <Link to="/goals" className="text-[11px] font-semibold text-[#C7FF4A] hover:underline font-mono">
+                      Execution Studio →
                     </Link>
                   </div>
 
@@ -1250,10 +1250,22 @@ export const StudentDashboard: React.FC = () => {
                                   </button>
                                 );
                               })()
+                            ) : connStatus === 'pending_sent' ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!currentUid) return;
+                                  demoStore.cancelConnectionRequest(currentUid, member.id);
+                                  toast.info(`Cancelled connection request to ${member.full_name}`);
+                                }}
+                                className="flex-1 py-1 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25 cursor-pointer"
+                              >
+                                <span>Undo Request</span>
+                              </button>
                             ) : (
                               <button
                                 type="button"
-                                disabled={!currentUid || connStatus === 'connected' || connStatus === 'pending_sent'}
+                                disabled={!currentUid || connStatus === 'connected'}
                                 onClick={() => {
                                   if (!currentUid) return;
                                   demoStore.sendConnectionRequest(currentUid, member.id);
@@ -1262,15 +1274,11 @@ export const StudentDashboard: React.FC = () => {
                                 className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                                   connStatus === 'connected'
                                     ? 'bg-[#0C0C0C] text-[#a5f3a8] border border-emerald-500/30 cursor-default'
-                                    : connStatus === 'pending_sent'
-                                    ? 'bg-[#C7FF4A]/10 text-[#C7FF4A] border border-[#C7FF4A]/30 cursor-default'
                                     : 'bg-[#0C0C0C] border border-[#C7FF4A]/40 text-[#C7FF4A] hover:bg-[#C7FF4A] hover:text-[#050505]'
                                 }`}
                               >
                                 <UserPlus className="w-3 h-3" />
-                                <span>
-                                  {connStatus === 'connected' ? 'Connected' : connStatus === 'pending_sent' ? 'Pending' : 'Connect'}
-                                </span>
+                                <span>{connStatus === 'connected' ? 'Connected' : 'Connect'}</span>
                               </button>
                             )}
                             {connStatus === 'connected' && (
@@ -1474,9 +1482,9 @@ export const StudentDashboard: React.FC = () => {
                   to="/opportunities"
                   className="p-3 bg-[#141414] hover:bg-[#1a1a1a] border border-[#262626] hover:border-[#C7FF4A]/50 rounded-xl transition-all text-center space-y-1 group"
                 >
-                  <Kanban className="w-5 h-5 text-teal-400 mx-auto group-hover:scale-110 transition-transform" />
-                  <span className="font-bold text-xs text-white block">Application CRM</span>
-                  <span className="text-[10px] text-[#A1A1AA] block">Track your pipeline</span>
+                  <Briefcase className="w-5 h-5 text-teal-400 mx-auto group-hover:scale-110 transition-transform" />
+                  <span className="font-bold text-xs text-white block">Application Pipeline</span>
+                  <span className="text-[10px] text-[#A1A1AA] block">Track your roles</span>
                 </Link>
               </div>
             </div>

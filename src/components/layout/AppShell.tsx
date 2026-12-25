@@ -43,6 +43,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/student/dashboard': 'Personalized Overview',
   '/mentor/dashboard': 'Mentor Overview',
   '/admin/dashboard': 'Institutional Overview',
+  '/find-people': 'Find People & Smart Matches',
   '/mentorship': 'Intelligent Mentorship Hub',
   '/mentors': 'Intelligent Mentorship Hub',
   '/career': 'Career Growth Hub',
@@ -145,6 +146,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         path: user ? dashboardPath : '/feed',
         icon: LayoutDashboard,
         matchPrefixes: ['/student/dashboard', '/mentor/dashboard', '/admin/dashboard', '/analytics'],
+      },
+      {
+        id: 'find-people',
+        label: 'Find People',
+        shortLabel: 'People',
+        path: '/find-people',
+        icon: Search,
+        badge: pendingInvitations.length || undefined,
+        matchPrefixes: ['/find-people'],
       },
       {
         id: 'mentorship',

@@ -996,19 +996,30 @@ export const MentorDashboard: React.FC = () => {
                                   </button>
                                 );
                               }
-                              return (
+                              return connStatus === 'pending_sent' ? (
                                 <button
                                   type="button"
-                                  disabled={connStatus === 'pending_sent'}
+                                  onClick={() => {
+                                    if (!user) return;
+                                    demoStore.cancelConnectionRequest(user.id, req.student_id);
+                                    toast.info(`Cancelled connection request to ${req.studentName}`);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer"
+                                >
+                                  <span>Undo Connect</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     if (!user) return;
                                     demoStore.sendConnectionRequest(user.id, req.student_id);
                                     toast.info(`Connection request sent to ${req.studentName}`);
                                   }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#141414] border border-[#262626] text-[11px] font-semibold text-[#a5f3a8] disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#141414] border border-[#262626] text-[11px] font-semibold text-[#a5f3a8] flex items-center gap-1 cursor-pointer"
                                 >
                                   <UserPlus className="w-3.5 h-3.5" />
-                                  <span>{connStatus === 'pending_sent' ? 'Pending' : 'Connect'}</span>
+                                  <span>Connect</span>
                                 </button>
                               );
                             })()}
@@ -1618,7 +1629,7 @@ export const MentorDashboard: React.FC = () => {
           isOpen={Boolean(assignTaskTarget)}
           onClose={() => setAssignTaskTarget(null)}
           title={`Assign Action Task to ${assignTaskTarget?.studentName || 'Mentee'}`}
-          description="Appears immediately inside the student's Dashboard & Kanban board"
+          description="Appears immediately inside the student's Action Items list"
         >
           <form onSubmit={handleAssignTaskToMentee} className="space-y-4">
             <div>
