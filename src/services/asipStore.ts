@@ -4,7 +4,7 @@
 // Persists across refreshes via localStorage without external network/DB writes.
 // ============================================================================
 
-import {
+import type {
   AsipAuditEntry,
   AsipDigestCategory,
   AsipDigestEdition,
@@ -874,8 +874,19 @@ export class AsipSimulationStore {
       return this.state.helpRequests
         .filter((req) => req.assignedMentorId === mentorId && allowedStatuses.has(req.status))
         .map((req) => ({
-          ...req,
-          originalQuestion: req.sanitizedQuestion,
+          // Explicit allowlist: never copy private notes or the learner's original text.
+          id: req.id, category: req.category, status: req.status,
+          title: req.category + ' · Reviewed request',
+          fictionalAlias: '', createdById: '',
+          originalQuestion: req.sanitizedQuestion, sanitizedQuestion: req.sanitizedQuestion,
+          sensitiveFlagsDetected: [], consentAccepted: req.consentAccepted,
+          voluntaryConfirmed: req.voluntaryConfirmed,
+          assignedMentorId: req.assignedMentorId, assignedMentorName: req.assignedMentorName,
+          mentorDraftResponse: req.mentorDraftResponse, approvedResponse: req.approvedResponse,
+          suggestedResourceIds: req.suggestedResourceIds, attachedResourceIds: req.attachedResourceIds,
+          followUpDate: req.followUpDate, progressUpdates: [],
+          timeline: req.timeline.map(step => ({ ...step, actorLabel: '', note: '' })),
+          createdAt: req.createdAt, updatedAt: req.updatedAt,
         }));
     }
 
@@ -898,6 +909,9 @@ export class AsipSimulationStore {
     consentAccepted: boolean;
     voluntaryConfirmed: boolean;
   }): { ok: boolean; error?: string; request?: AsipHelpRequest } {
+    if (this.state.activeRole !== 'young_person') {
+      return { ok: false, error: 'Switch to Young Person to submit a request.' };
+    }
     if (!params.consentAccepted || !params.voluntaryConfirmed) {
       return { ok: false, error: 'Informed consent and voluntary participation confirmation are required.' };
     }
@@ -990,14 +1004,15 @@ export class AsipSimulationStore {
     }
   ) {
     const req = this.state.helpRequests.find((r) => r.id === requestId);
-    if (!req) return;
+    if (this.state.activeRole !== 'facilitator' || req?.status !== 'pending_review') return false;
     const nowIso = new Date().toISOString();
 
     if (params.decision === 'approve_assign') {
-      const mentor = ASIP_VERIFIED_MENTORS.find((m) => m.id === params.assignedMentorId) || ASIP_VERIFIED_MENTORS[0];
-      if (params.sanitizedQuestion?.trim()) {
-        req.sanitizedQuestion = params.sanitizedQuestion.trim();
-      }
+      const mentor = ASIP_VERIFIED_MENTORS.find(m => m.id === params.assignedMentorId);
+      const summary = params.sanitizedQuestion?.trim();
+      if (!mentor || !req.consentAccepted || !req.voluntaryConfirmed || !summary ||
+          summary.length < 15 || detectSensitivePatterns(summary).flags.length) return false;
+      req.sanitizedQuestion = summary;
       if (params.redactionNotes?.trim()) {
         req.redactionNotes = params.redactionNotes.trim();
       }
@@ -1050,6 +1065,7 @@ export class AsipSimulationStore {
 
     req.updatedAt = nowIso;
     this.commit();
+    return true;
   }
 
   public submitMentorGuidance(

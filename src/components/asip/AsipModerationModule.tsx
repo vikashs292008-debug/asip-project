@@ -45,10 +45,10 @@ interface AsipModerationModuleProps {
 }
 
 const STATUS_META: Record<AsipRequestStatus, { label: string; tone: string }> = {
-  pending_review: { label: 'Pending Facilitator Review', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
-  changes_requested: { label: 'Changes Requested', tone: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
-  rejected: { label: 'Declined (Private)', tone: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
-  approved_assigned: { label: 'Assigned to Verified Mentor', tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
+  pending_review: { label: 'Awaiting review · Not shared', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  changes_requested: { label: 'Changes requested · Not shared', tone: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
+  rejected: { label: 'Rejected · Not shared', tone: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+  approved_assigned: { label: 'Approved · Assigned to one mentor', tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
   mentor_responded: { label: 'Guidance Pending Facilitator Review', tone: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30' },
   guidance_delivered: { label: 'Approved Guidance Delivered', tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
   follow_up: { label: 'Follow-Up Active', tone: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30' },
@@ -69,7 +69,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
   const isFac = role === 'facilitator';
 
   // Young Person Submit Form
-  const [fictionalAlias, setFictionalAlias] = useState(ASIP_PERSONAS.young_person.fictionalAlias);
+  const fictionalAlias = ASIP_PERSONAS.young_person.fictionalAlias;
   const [category, setCategory] = useState<AsipHelpCategory>('Career exploration');
   const [title, setTitle] = useState('');
   const [question, setQuestion] = useState('');
@@ -86,7 +86,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
   const [reviewingReq, setReviewingReq] = useState<AsipHelpRequest | null>(null);
   const [sanitizedDraft, setSanitizedDraft] = useState('');
   const [redactionNotes, setRedactionNotes] = useState('');
-  const [assignedMentorId, setAssignedMentorId] = useState(ASIP_VERIFIED_MENTORS[0].id);
+  const [assignedMentorId, setAssignedMentorId] = useState('');
   const [facilitatorDecisionNote, setFacilitatorDecisionNote] = useState('');
 
   // Facilitator Response Approval Modal
@@ -157,7 +157,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
         ? `Auto-redacted: ${scan.flags.join(', ')}`
         : req.redactionNotes || 'Verified safe for mentor sharing.'
     );
-    setAssignedMentorId(req.assignedMentorId || ASIP_VERIFIED_MENTORS[0].id);
+    setAssignedMentorId('');
     setFacilitatorDecisionNote('');
   };
 
@@ -230,24 +230,23 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
             <div>
               <h3 className="text-base font-bold font-display">Ask a Moderated Career Guidance Question</h3>
               <p className="text-xs text-[var(--text-secondary)]">
-                Use a fictional alias only. Do not share personal phone numbers, home addresses, or private emails.
+                Simulation only. Use the sample below. No real mentor is contacted. A facilitator must approve sharing.
               </p>
             </div>
             <Lock className="w-4 h-4 text-emerald-500 shrink-0" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <label className="block font-mono text-[11px] text-[var(--text-secondary)] mb-1">FICTIONAL ALIAS *</label>
-              <input
-                type="text"
-                required
-                value={fictionalAlias}
-                onChange={(e) => setFictionalAlias(e.target.value)}
-                placeholder="e.g. HorizonLearner24"
-                className="w-full px-3 py-2 rounded-xl surface-inset focus:outline-none"
-              />
-            </div>
+            <button type="button" className="surface-inset rounded-xl px-3 py-2 font-semibold"
+              onClick={() => {
+                setCategory('Resume & portfolio feedback');
+                setTitle('First CV project');
+                setQuestion('How can I describe a class booking app in one CV bullet without work experience?');
+                setConsentAccepted(false);
+                setVoluntaryConfirmed(false);
+              }}>
+              Use simulated CV question
+            </button>
             <div>
               <label className="block font-mono text-[11px] text-[var(--text-secondary)] mb-1">HELP CATEGORY *</label>
               <select
@@ -403,7 +402,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
                         {meta.label}
                       </span>
                       <span className="px-2 py-0.5 rounded surface-inset">{req.category}</span>
-                      <span className="text-[var(--text-muted)]">Alias: {req.fictionalAlias}</span>
+                      <span className="text-[var(--text-muted)]">{!isMentor && <>Alias: {req.fictionalAlias}</>}</span>
                       {req.assignedMentorName && (
                         <span className="text-emerald-700 dark:text-emerald-300">
                           • Mentor: {req.assignedMentorName}
@@ -452,7 +451,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
                       </button>
                     )}
 
-                    {isFac && (req.status === 'pending_review' || req.status === 'changes_requested') && (
+                    {isFac && req.status === 'pending_review' && (
                       <button
                         type="button"
                         onClick={() => openFacilitatorReview(req)}
@@ -499,7 +498,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
                 </div>
 
                 {/* Facilitator Notes / Rejection Reason */}
-                {req.facilitatorNote && (
+                {!isMentor && req.facilitatorNote && (
                   <div className="text-xs px-3 py-2 rounded-xl surface-inset border-l-2 border-emerald-500">
                     <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">Facilitator Note: </span>
                     <span className="text-[var(--text-secondary)]">{req.facilitatorNote}</span>
@@ -720,7 +719,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
       )}
 
       {/* Facilitator Moderate & Redact Request Modal */}
-      {reviewingReq && (
+      {isFac && reviewingReq && (
         <Modal
           isOpen={Boolean(reviewingReq)}
           onClose={() => setReviewingReq(null)}
@@ -734,7 +733,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
 
             <div>
               <label className="block font-mono text-[11px] text-emerald-700 dark:text-emerald-300 mb-1">
-                REDACTED / SAFE SUMMARY FOR MENTOR *
+                SAFE SUMMARY FOR MENTOR * · Remove names and contact details
               </label>
               <textarea
                 rows={3}
@@ -752,6 +751,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
                   onChange={(e) => setAssignedMentorId(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl surface-inset"
                 >
+                  <option value="">Select one fictional mentor</option>
                   {ASIP_VERIFIED_MENTORS.map((m) => (
                     <option key={m.id} value={m.id}>{m.fictionalName}</option>
                   ))}
@@ -779,6 +779,7 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
               />
             </div>
 
+            <p role="status">Not shared yet. Check consent and safeguarding. Only the selected simulated mentor will see the category and reviewed summary. Return or reject unclear requests.</p>
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -811,13 +812,17 @@ export const AsipModerationModule: React.FC<AsipModerationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  asipStore.facilitatorReviewRequest(reviewingReq.id, {
+                  const approved = asipStore.facilitatorReviewRequest(reviewingReq.id, {
                     decision: 'approve_assign',
                     sanitizedQuestion: sanitizedDraft,
                     redactionNotes,
                     assignedMentorId,
                     note: facilitatorDecisionNote,
                   });
+                  if (!approved) {
+                    toast.error('Check consent, select one mentor and enter a safe summary of at least 15 characters without contact or address details.');
+                    return;
+                  }
                   setReviewingReq(null);
                   toast.celebrate('Request redacted, approved & assigned to selected mentor!');
                 }}
