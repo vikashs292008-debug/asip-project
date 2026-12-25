@@ -12,6 +12,7 @@ import {
   Globe,
   Share2,
   Bookmark,
+  Lock,
 } from 'lucide-react';
 import { LinkedInIcon, GitHubIcon } from '../components/common/Icons';
 import { Button } from '../components/common/Button';
@@ -19,10 +20,12 @@ import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { useAuth } from '../context/AuthContext';
 import { demoStore } from '../services/demoStore';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export const MentorDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, authMode } = useAuth();
+  const isSafeguardedSandbox = !user || authMode !== 'supabase' || !isSupabaseConfigured;
   const state = demoStore.getState();
 
   const profile = state.profiles.find((p) => p.id === id);
@@ -83,6 +86,10 @@ export const MentorDetailPage: React.FC = () => {
 
   const handleBooking = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSafeguardedSandbox) {
+      setErrorMsg('Direct unmoderated booking is locked in ASIP demo mode. Submit requests via ASIP Phase 2 instead.');
+      return;
+    }
     if (!user) {
       setErrorMsg('Please log in to submit a mentorship request.');
       return;
@@ -175,19 +182,29 @@ export const MentorDetailPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <Button
-                  size="md"
-                  variant="primary"
-                  onClick={() => {
-                    setTopic(mentorProfile.mentoring_topics[0] || 'General Guidance');
-                    setPreferredDate(new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16));
-                    setSuccess(false);
-                    setErrorMsg('');
-                    setIsRequestModalOpen(true);
-                  }}
-                >
-                  Book 1-on-1 Session
-                </Button>
+                {isSafeguardedSandbox ? (
+                  <Link
+                    to="/asip?phase=phase2"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Request via ASIP Moderation</span>
+                  </Link>
+                ) : (
+                  <Button
+                    size="md"
+                    variant="primary"
+                    onClick={() => {
+                      setTopic(mentorProfile.mentoring_topics[0] || 'General Guidance');
+                      setPreferredDate(new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16));
+                      setSuccess(false);
+                      setErrorMsg('');
+                      setIsRequestModalOpen(true);
+                    }}
+                  >
+                    Book 1-on-1 Session
+                  </Button>
+                )}
               </div>
             </div>
 

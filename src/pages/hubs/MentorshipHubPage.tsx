@@ -10,6 +10,7 @@ import {
   Plus,
   Clock,
   SlidersHorizontal,
+  ShieldCheck,
 } from 'lucide-react';
 import { MentorDirectoryPage } from '../MentorDirectoryPage';
 import { ConsultationRoomPage } from '../ConsultationRoomPage';
@@ -18,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { demoStore } from '../../services/demoStore';
 import { calculateMentorRecommendations } from '../../services/recommendationEngine';
 import { useToast } from '../../context/ToastContext';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
 type MentorshipTab = 'discover' | 'sessions' | 'consultation' | 'exchange';
 
@@ -27,7 +29,8 @@ export const MentorshipHubPage: React.FC<{ initialTab?: MentorshipTab }> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') as MentorshipTab) || initialTab;
 
-  const { user, profile, role } = useAuth();
+  const { user, profile, role, authMode } = useAuth();
+  const isSafeguardedSandbox = !user || authMode !== 'supabase' || !isSupabaseConfigured;
   const toast = useToast();
   const state = demoStore.getState();
 
@@ -164,6 +167,24 @@ export const MentorshipHubPage: React.FC<{ initialTab?: MentorshipTab }> = ({
               );
             })}
           </div>
+
+          {isSafeguardedSandbox && (
+            <div className="rounded-xl border border-[#a5f3a8]/30 bg-[#103c24]/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#f0fdf4]">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[#a5f3a8]" />
+                <span>
+                  <strong>ASIP Safeguarding Mode:</strong> Direct unmoderated booking is locked in sandbox evaluation.
+                  Sign in with a verified 2FA Supabase account or route via Phase 2 Moderation.
+                </span>
+              </div>
+              <Link
+                to="/asip?phase=phase2"
+                className="px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] font-bold text-xs shrink-0 self-start sm:self-auto transition-colors"
+              >
+                Open ASIP Phase 2
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { GraduationCap, ShieldCheck } from 'lucide-react';
+import { Leaf, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const Footer: React.FC = () => {
@@ -16,26 +16,28 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-6">
           <div className="space-y-2.5 md:col-span-1">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#C7FF4A] flex items-center justify-center text-[#09090B]">
-                <GraduationCap className="w-4 h-4" />
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white">
+                <Leaf className="w-4 h-4" />
               </div>
-              <span className="font-bold text-sm tracking-tight font-display">Atria Community 2.0</span>
+              <span className="font-bold text-sm tracking-tight font-display">DreamConnect</span>
             </div>
-            <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-              Connect. Learn. Grow. Achieve.
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-accent)]">
+              Where Connections Grow
             </p>
-            <p className="text-zinc-400 text-xs leading-relaxed">
-              Verified alumni mentorship, career growth intelligence, and meaningful collaboration for Atria Institute of Technology.
+            <p className="text-[var(--text-muted)] text-xs leading-relaxed">
+              Safeguarded alumni mentorship, monthly digests, and vetted career resources built by Team TECH VORTEX for
+              Dream a Dream &amp; Atria Institute of Technology.
             </p>
           </div>
 
           <div>
-            <h4 className="font-semibold mb-2.5 text-xs tracking-wider uppercase font-mono">Core Modules</h4>
-            <ul className="space-y-1.5 text-zinc-400">
-              <li><Link to="/mentorship" className="hover:text-white transition-colors">Mentorship Hub</Link></li>
-              <li><Link to="/career" className="hover:text-white transition-colors">Career Growth Hub</Link></li>
-              <li><Link to="/community" className="hover:text-white transition-colors">Professional Community</Link></li>
-              <li><Link to="/collaboration" className="hover:text-white transition-colors">Collaboration &amp; Events</Link></li>
+            <h4 className="font-semibold mb-2.5 text-xs tracking-wider uppercase font-mono">ASIP &amp; Core Modules</h4>
+            <ul className="space-y-1.5 text-[var(--text-secondary)]">
+              <li><Link to="/asip" className="hover:text-[var(--text-accent)] transition-colors font-semibold">ASIP Task 3 Prototype</Link></li>
+              <li><Link to="/mentorship" className="hover:text-[var(--text-accent)] transition-colors">Mentorship Hub</Link></li>
+              <li><Link to="/career" className="hover:text-[var(--text-accent)] transition-colors">Career Growth Hub</Link></li>
+              <li><Link to="/community" className="hover:text-[var(--text-accent)] transition-colors">Professional Community</Link></li>
+              <li><Link to="/collaboration" className="hover:text-[var(--text-accent)] transition-colors">Collaboration &amp; Events</Link></li>
             </ul>
           </div>
 
@@ -43,36 +45,36 @@ export const Footer: React.FC = () => {
             <h4 className="font-semibold mb-2.5 text-xs tracking-wider uppercase font-mono">
               {role === 'admin' ? 'Governance' : role === 'mentor' ? 'Mentor Workspace' : 'Growth Intelligence'}
             </h4>
-            <ul className="space-y-1.5 text-zinc-400">
+            <ul className="space-y-1.5 text-[var(--text-secondary)]">
               <li>
                 <Link
                   to={role === 'admin' ? '/admin/dashboard' : role === 'mentor' ? '/mentor/dashboard' : '/student/dashboard'}
-                  className="hover:text-white transition-colors"
+                  className="hover:text-[var(--text-accent)] transition-colors"
                 >
                   Personalized Overview
                 </Link>
               </li>
-              <li><Link to="/career?tab=intelligence" className="hover:text-white transition-colors">Atria Growth Intelligence</Link></li>
-              <li><Link to="/messages" className="hover:text-white transition-colors">Communication Center</Link></li>
-              <li><Link to="/settings" className="hover:text-white transition-colors">Preferences &amp; Privacy</Link></li>
+              <li><Link to="/asip?phase=phase1" className="hover:text-[var(--text-accent)] transition-colors">Phase 1: Monthly Digest</Link></li>
+              <li><Link to="/asip?phase=phase2" className="hover:text-[var(--text-accent)] transition-colors">Phase 2: Moderated Help</Link></li>
+              <li><Link to="/asip?phase=phase3" className="hover:text-[var(--text-accent)] transition-colors">Phase 3: Trusted Resources</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="font-semibold mb-2.5 text-xs tracking-wider uppercase font-mono">Security &amp; Trust</h4>
-            <p className="text-zinc-400 mb-2 leading-relaxed">
-              All alumni mentor accounts undergo institutional verification prior to appearing in recommendations.
+            <h4 className="font-semibold mb-2.5 text-xs tracking-wider uppercase font-mono">Safeguarding &amp; Privacy</h4>
+            <p className="text-[var(--text-muted)] mb-2 leading-relaxed">
+              Educational prototype. All people, opportunities, questions and responses are fictional.
             </p>
-            <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-mono">
+            <div className="flex items-center gap-1.5 text-[var(--text-accent)] text-xs font-mono">
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Supabase Auth &amp; RLS Architecture</span>
+              <span>Isolated Local Simulation Store</span>
             </div>
           </div>
         </div>
 
-        <div className="pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3 text-zinc-400 text-[11px] font-mono">
-          <p>© {new Date().getFullYear()} Atria Community 2.0 • Atria Institute of Technology.</p>
-          <p>Connect. Learn. Grow. Achieve.</p>
+        <div className="pt-5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-3 text-[var(--text-muted)] text-[11px] font-mono">
+          <p>© {new Date().getFullYear()} DreamConnect • Team TECH VORTEX • Atria Institute of Technology.</p>
+          <p>Where Connections Grow</p>
         </div>
       </div>
     </footer>

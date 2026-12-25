@@ -1,61 +1,68 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { demoStore } from '../services/demoStore';
 
-type Theme = 'light' | 'dark' | 'system';
+export type Theme = 'light' | 'dark' | 'animated';
 
 interface ThemeContextType {
   theme: Theme;
-  setTheme: (theme: Theme) => void;
+  setTheme: (theme: Theme | 'system') => void;
   isDark: boolean;
+  isAnimated: boolean;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+function normalizeTheme(raw: string | null | undefined): Theme {
+  if (raw === 'light' || raw === 'dark' || raw === 'animated') return raw;
+  return 'animated';
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    const saved = localStorage.getItem('alumniconnect_theme') as Theme | null;
-    if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    if (typeof localStorage === 'undefined') return 'animated';
+    return normalizeTheme(localStorage.getItem('alumniconnect_theme'));
   });
 
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    const saved = localStorage.getItem('alumniconnect_theme');
-    if (saved === 'light') return false;
-    return true;
-  });
+  const isDark = theme !== 'light';
+  const isAnimated = theme === 'animated';
 
   useEffect(() => {
     const root = document.documentElement;
-    const activeIsDark = theme !== 'light';
-    setIsDark(activeIsDark);
+    root.dataset.theme = theme;
 
-    if (activeIsDark) {
+    if (isDark) {
       root.classList.add('dark');
       root.style.colorScheme = 'dark';
     } else {
       root.classList.remove('dark');
       root.style.colorScheme = 'light';
     }
-  }, [theme]);
+  }, [isDark, theme]);
 
-  const setTheme = (newTheme: Theme) => {
-    const normalized = newTheme === 'system' ? 'dark' : newTheme;
+  const setTheme = (newTheme: Theme | 'system') => {
+    const normalized = normalizeTheme(newTheme);
     setThemeState(normalized);
-    localStorage.setItem('alumniconnect_theme', normalized);
-    const uid = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('alumniconnect_active_user') : null;
+    try {
+      localStorage.setItem('alumniconnect_theme', normalized);
+    } catch {
+      // ignore storage errors
+    }
+    const uid =
+      typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('alumniconnect_active_user') : null;
     if (uid) {
-      demoStore.saveUserPreferences(uid, { theme: normalized });
+      demoStore.saveUserPreferences(uid, { theme: normalized === 'light' ? 'light' : 'dark' });
     }
   };
 
   const toggleTheme = () => {
-    setTheme(isDark ? 'light' : 'dark');
+    const order: Theme[] = ['light', 'dark', 'animated'];
+    const idx = order.indexOf(theme);
+    setTheme(order[(idx + 1) % order.length]);
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, isDark, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, isDark, isAnimated, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

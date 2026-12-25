@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { OtpInput } from '../../components/auth/OtpInput';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
+import { GetStartedButton } from '../../components/ui/GetStartedButton';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { backendApi } from '../../services/apiClient';
@@ -170,6 +172,9 @@ export const SignupPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] bg-tech-grid flex flex-col justify-center py-8 sm:px-6 lg:px-8 selection:bg-[#C7FF4A] selection:text-[#09090B]">
+      <div className="sm:mx-auto sm:w-full sm:max-w-lg px-4 mb-3 flex justify-end">
+        <ThemeToggle variant="segmented" />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center gap-2.5 mb-3">
           <div className="w-8 h-8 rounded-lg bg-[#C7FF4A] flex items-center justify-center text-[#09090B] shadow-[0_1px_10px_rgba(199,255,74,0.2)]">
@@ -425,13 +430,12 @@ export const SignupPage: React.FC = () => {
                 </div>
               )}
 
-              <button
+              <GetStartedButton
                 type="submit"
+                fullWidth
                 disabled={isLoading}
-                className="w-full py-3 rounded-xl bg-[#C7FF4A] hover:bg-[#b8f53a] text-[#050505] font-bold text-sm transition-all shadow-md cursor-pointer"
-              >
-                {isLoading ? 'Creating Account...' : 'Continue to Email Verification'}
-              </button>
+                label={isLoading ? 'Creating Account...' : 'Continue to Email Verification'}
+              />
             </form>
           )}
 
@@ -470,14 +474,13 @@ export const SignupPage: React.FC = () => {
                 />
               </div>
 
-              <button
+              <GetStartedButton
                 type="button"
+                fullWidth
                 disabled={isVerifying}
                 onClick={() => handleVerifyCode()}
-                className="w-full py-3 rounded-xl bg-[#C7FF4A] hover:bg-[#b8f53a] text-[#050505] font-bold text-sm transition-all shadow-md cursor-pointer"
-              >
-                {isVerifying ? 'Verifying...' : 'Verify & Activate Account'}
-              </button>
+                label={isVerifying ? 'Verifying...' : 'Verify & Activate Account'}
+              />
 
               <div className="flex items-center justify-between text-xs pt-3 border-t border-[#262626] font-mono">
                 <button

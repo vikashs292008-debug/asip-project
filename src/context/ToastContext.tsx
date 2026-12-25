@@ -68,14 +68,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {children}
 
       {/* Floating Toast Container */}
-      <div className="fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+      <div className="fixed bottom-20 lg:bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none">
         {toasts.map((t) => {
           const bgColors = {
-            success: 'bg-[#0C0C0C]/95 border-emerald-500/40 text-emerald-200 backdrop-blur-xl',
-            error: 'bg-[#0C0C0C]/95 border-rose-500/40 text-rose-200 backdrop-blur-xl',
-            info: 'bg-[#0C0C0C]/95 border-cyan-500/40 text-cyan-200 backdrop-blur-xl',
-            warning: 'bg-[#0C0C0C]/95 border-amber-500/40 text-amber-200 backdrop-blur-xl',
-            celebrate: 'bg-[#0C0C0C]/95 border-[#8B5CF6]/50 text-white shadow-2xl ring-1 ring-[#8B5CF6]/30 backdrop-blur-xl',
+            success: 'surface-readable border-emerald-500/45 text-[var(--text-primary)]',
+            error: 'surface-readable border-rose-500/45 text-[var(--text-primary)]',
+            info: 'surface-readable border-[var(--border-strong)] text-[var(--text-primary)]',
+            warning: 'surface-readable border-amber-500/45 text-[var(--text-primary)]',
+            celebrate: 'surface-readable border-[#22c55e]/50 text-[var(--text-primary)] shadow-2xl',
           };
 
           const icons = {

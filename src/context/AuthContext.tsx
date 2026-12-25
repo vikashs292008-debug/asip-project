@@ -208,7 +208,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 return;
               }
             }
-            // User or profile was removed in Supabase — clear stale local session & cache immediately
+            const isExplicitInvalidUser =
+              liveErr?.status === 401 ||
+              liveErr?.status === 403 ||
+              /user.*not.*found|session_not_found|invalid.*jwt/i.test(liveErr?.message || '');
+            if (!isExplicitInvalidUser && data.session.user) {
+              const fallbackLoaded = await loadSupabaseProfile(data.session.user.id);
+              if (fallbackLoaded) {
+                setIsLoading(false);
+                return;
+              }
+            }
+            // User or profile was permanently removed in Supabase — clear stale local session & cache
             await supabase.auth.signOut().catch(() => {});
             sessionStorage.removeItem('alumniconnect_active_user');
             savePending2fa(null);

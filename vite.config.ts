@@ -85,6 +85,16 @@ function backendServicesPlugin(env: Record<string, string>): Plugin {
             return sendJson(res, result.status, result.data);
           }
 
+          if (url === '/api/send-2fa-otp') {
+            const result = await handleSend2faOtp(req, body, env);
+            return sendJson(res, result.status, result.data);
+          }
+
+          if (url === '/api/verify-2fa-otp') {
+            const result = await handleVerify2faOtp(req, body, env);
+            return sendJson(res, result.status, result.data);
+          }
+
           if (url === '/api/send-email') {
             const result = await handleSendEmail(req, body, env);
             return sendJson(res, result.status, result.data);
@@ -136,6 +146,14 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
+        '@threeui-sylva-html': path.resolve(
+          import.meta.dirname,
+          './node_modules/@designcodeio/threeui/lib-dist/shaders/sylva-living-world/sources/inner-green-3d.html.js'
+        ),
+        '@threeui-sylva-three': path.resolve(
+          import.meta.dirname,
+          './node_modules/@designcodeio/threeui/lib-dist/shaders/sylva-living-world/sources/inner-green-assets/three.min.js'
+        ),
       },
     },
   };

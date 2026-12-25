@@ -15,6 +15,14 @@
       "destination": "/api/auth-portal?action=update"
     },
     {
+      "source": "/api/send-2fa-otp",
+      "destination": "/api/auth-portal?action=send-otp"
+    },
+    {
+      "source": "/api/verify-2fa-otp",
+      "destination": "/api/auth-portal?action=verify-otp"
+    },
+    {
       "source": "/api/gemini-copilot",
       "destination": "/api/ai?task=copilot"
     },

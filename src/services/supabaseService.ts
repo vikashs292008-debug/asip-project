@@ -208,38 +208,54 @@ class SupabaseService {
     }
   }
 
-  public async upsertMentorProfile(mp: MentorProfile): Promise<boolean> {
+  private async upsertWithColumnFallback(
+    table: string,
+    initialPayload: Record<string, any>,
+    maxRetries = 6
+  ): Promise<boolean> {
     if (!isSupabaseConfigured) return false;
     try {
-      const { error } = await supabase.from('mentor_profiles').upsert({
-        profile_id: mp.profile_id,
-        current_company: mp.current_company,
-        designation: mp.designation,
-        industry: mp.industry,
-        years_of_experience: mp.years_of_experience ?? 1,
-        expertise: mp.expertise || [],
-        skills: mp.skills || [],
-        mentoring_topics: mp.mentoring_topics || [],
-        availability: mp.availability,
-        maximum_active_mentees: mp.maximum_active_mentees ?? 5,
-        verification_status: mp.verification_status,
-        verification_notes: mp.verification_notes || null,
-        verified_at: mp.verified_at || null,
-        average_rating: mp.average_rating ?? 0,
-        total_reviews: mp.total_reviews ?? 0,
-        total_sessions_completed: mp.total_sessions_completed ?? 0,
-        created_at: mp.created_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-      if (error) {
-        console.warn('[SupabaseService] upsertMentorProfile error:', error.message);
+      const payload: Record<string, any> = { ...initialPayload };
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        const { error } = await supabase.from(table).upsert(payload);
+        if (!error) return true;
+
+        const missingMatch = error.message.match(/Could not find the '([^']+)' column/i);
+        if (missingMatch?.[1] && missingMatch[1] in payload) {
+          delete payload[missingMatch[1]];
+          continue;
+        }
+        console.warn(`[SupabaseService] ${table} upsert error:`, error.message);
         return false;
       }
-      return true;
+      return false;
     } catch (err: any) {
-      console.warn('[SupabaseService] upsertMentorProfile exception:', err.message);
+      console.warn(`[SupabaseService] ${table} upsert exception:`, err.message);
       return false;
     }
+  }
+
+  public async upsertMentorProfile(mp: MentorProfile): Promise<boolean> {
+    return this.upsertWithColumnFallback('mentor_profiles', {
+      profile_id: mp.profile_id,
+      current_company: mp.current_company,
+      designation: mp.designation,
+      industry: mp.industry,
+      years_of_experience: mp.years_of_experience ?? 1,
+      expertise: mp.expertise || [],
+      skills: mp.skills || [],
+      mentoring_topics: mp.mentoring_topics || [],
+      availability: mp.availability,
+      maximum_active_mentees: mp.maximum_active_mentees ?? 5,
+      verification_status: mp.verification_status,
+      verification_notes: mp.verification_notes || null,
+      verified_at: mp.verified_at || null,
+      average_rating: mp.average_rating ?? 0,
+      total_reviews: mp.total_reviews ?? 0,
+      total_sessions_completed: mp.total_sessions_completed ?? 0,
+      created_at: mp.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
   }
 
   public async deleteUser(userId: string): Promise<boolean> {
@@ -556,52 +572,38 @@ class SupabaseService {
   }
 
   public async upsertMentorshipRequest(req: MentorshipRequest): Promise<boolean> {
-    if (!isSupabaseConfigured) return false;
-    try {
-      const { error } = await supabase.from('mentorship_requests').upsert({
-        id: req.id,
-        student_id: req.student_id,
-        mentor_id: req.mentor_id,
-        topic: req.topic,
-        description: req.description,
-        preferred_start_at: req.preferred_start_at,
-        status: req.status,
-        mentor_response: req.mentor_response || null,
-        created_at: req.created_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-      if (error) console.warn('[SupabaseService] upsertMentorshipRequest error:', error.message);
-      return !error;
-    } catch {
-      return false;
-    }
+    return this.upsertWithColumnFallback('mentorship_requests', {
+      id: req.id,
+      student_id: req.student_id,
+      mentor_id: req.mentor_id,
+      topic: req.topic,
+      description: req.description,
+      preferred_start_at: req.preferred_start_at,
+      status: req.status,
+      mentor_response: req.mentor_response || null,
+      created_at: req.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
   }
 
   public async upsertMentorshipSession(sess: MentorshipSession): Promise<boolean> {
-    if (!isSupabaseConfigured) return false;
-    try {
-      const { error } = await supabase.from('mentorship_sessions').upsert({
-        id: sess.id,
-        request_id: sess.request_id,
-        student_id: sess.student_id,
-        mentor_id: sess.mentor_id,
-        title: sess.title,
-        start_at: sess.start_at,
-        end_at: sess.end_at,
-        timezone: sess.timezone || 'UTC',
-        meeting_method: sess.meeting_method,
-        meeting_url: sess.meeting_url || null,
-        location_description: sess.location_description || null,
-        status: sess.status,
-        completed_at: sess.completed_at || null,
-        created_at: sess.created_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-      if (error) console.warn('[SupabaseService] upsertMentorshipSession error:', error.message);
-      return !error;
-    } catch {
-      return false;
-    }
+    return this.upsertWithColumnFallback('mentorship_sessions', {
+      id: sess.id,
+      request_id: sess.request_id,
+      student_id: sess.student_id,
+      mentor_id: sess.mentor_id,
+      title: sess.title,
+      start_at: sess.start_at,
+      end_at: sess.end_at,
+      timezone: sess.timezone || 'UTC',
+      meeting_method: sess.meeting_method,
+      meeting_url: sess.meeting_url || null,
+      location_description: sess.location_description || null,
+      status: sess.status,
+      completed_at: sess.completed_at || null,
+      created_at: sess.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
   }
 
   public async upsertConversation(conv: Conversation): Promise<boolean> {

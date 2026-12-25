@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   X,
@@ -118,6 +118,7 @@ const MENTOR_STARTER_PROMPTS: Record<CopilotMode, string[]> = {
 
 export const AICareerCopilot: React.FC = () => {
   const { user, profile, role } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   const currentUid = user?.id || '';
@@ -514,6 +515,10 @@ export const AICareerCopilot: React.FC = () => {
       </div>
     );
   };
+
+  if (['/', '/landing', '/login', '/signup', '/forgot-password'].includes(location.pathname)) {
+    return null;
+  }
 
   return (
     <>

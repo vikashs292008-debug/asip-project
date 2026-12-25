@@ -11,6 +11,8 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { OtpInput } from '../../components/auth/OtpInput';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
+import { GlassAiButton } from '../../components/ui/GetStartedButton';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { demoStore } from '../../services/demoStore';
@@ -158,14 +160,15 @@ export const LoginPage: React.FC = () => {
           </div>
         </Link>
 
-        <div className="flex items-center gap-3 text-xs">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-md bg-[#111114] border border-white/[0.08] text-[#A1A1AA] font-mono">
+        <div className="flex items-center gap-2.5 text-xs">
+          <ThemeToggle variant="segmented" />
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-md bg-[#111114] border border-white/[0.08] text-[#A1A1AA] font-mono">
             <ShieldCheck className="w-3.5 h-3.5 text-[#C7FF4A]" />
             <span>OTP + Passkey Protected</span>
           </div>
           <Link
             to="/signup"
-            className="px-3.5 py-1.5 rounded-lg border border-white/[0.1] bg-[#111114] hover:border-white/[0.2] text-white transition-colors font-medium text-xs"
+            className="hidden sm:inline-flex px-3.5 py-1.5 rounded-lg border border-white/[0.1] bg-[#111114] hover:border-white/[0.2] text-white transition-colors font-medium text-xs"
           >
             Create Account
           </Link>
@@ -226,50 +229,48 @@ export const LoginPage: React.FC = () => {
               </p>
             </div>
 
-            {user && step === 'login' && (
-              <div className="mb-4 p-3.5 bg-[#141414] border border-[#C7FF4A]/40 rounded-xl space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#C7FF4A] block">
-                      Currently Signed In
-                    </span>
-                    <p className="text-xs font-bold text-white">
-                      {profile?.full_name || user.email}{' '}
-                      <span className="text-[#A1A1AA] font-mono font-normal">({role})</span>
-                    </p>
-                  </div>
+            {user && step === 'login' ? (
+              <div className="mb-4 p-4 bg-[#141414] border border-[#C7FF4A]/40 rounded-xl space-y-3">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#C7FF4A] block">
+                    Signed-In Session Active (No Re-Verification Needed)
+                  </span>
+                  <p className="text-sm font-bold text-white mt-0.5">
+                    {profile?.full_name || user.email}{' '}
+                    <span className="text-[#A1A1AA] font-mono font-normal text-xs">({role})</span>
+                  </p>
+                  <p className="text-xs text-[#A1A1AA] mt-1">
+                    You remain signed in safely. OTP / email verification is only required again after signing out.
+                  </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <GlassAiButton
+                    label={`Open ${role === 'admin' ? 'Admin' : role === 'mentor' ? 'Mentor' : 'Student'} Workspace`}
                     onClick={() => navigate(currentDashboardPath)}
-                    className="px-3 py-1.5 rounded-lg bg-[#C7FF4A] text-[#050505] text-xs font-bold cursor-pointer"
-                  >
-                    Open {role === 'admin' ? 'Admin' : role === 'mentor' ? 'Mentor' : 'Student'} Portal
-                  </button>
+                  />
                   <button
                     type="button"
                     onClick={async () => {
                       await signOut();
-                      toast.info('Signed out. You can now sign in with another account.');
+                      toast.info('Signed out. Signing back in will now require 2FA email verification.');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#0C0C0C] border border-[#262626] hover:border-rose-500/40 text-xs font-semibold text-rose-300 cursor-pointer"
+                    className="px-3.5 py-2 rounded-full bg-[#0C0C0C] border border-[#262626] hover:border-rose-500/40 text-xs font-semibold text-rose-400 cursor-pointer"
                   >
-                    Sign Out &amp; Switch Account
+                    Sign Out
                   </button>
                 </div>
               </div>
-            )}
+            ) : (
+              <>
+                {errorMsg && (
+                  <div className="mb-4 p-3 bg-red-950/40 border border-red-800 text-red-300 rounded-xl text-xs flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
 
-            {errorMsg && (
-              <div className="mb-4 p-3 bg-red-950/40 border border-red-800 text-red-300 rounded-xl text-xs flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            {step === 'login' && (
-              <form onSubmit={handleSubmit} className="space-y-4">
+                {step === 'login' && (
+                  <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-mono uppercase tracking-wider text-[#A1A1AA] mb-1.5">
                     Email Address
@@ -319,22 +320,13 @@ export const LoginPage: React.FC = () => {
                   </div>
                 </div>
 
-                <button
+                <GlassAiButton
                   type="submit"
+                  fullWidth
                   disabled={isLoading}
-                  className="w-full mt-2 py-3 px-4 rounded-xl bg-[#C7FF4A] hover:bg-[#b8f53a] active:scale-[0.99] text-[#050505] font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer font-mono"
-                >
-                  {isLoading ? (
-                    <span className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 animate-spin" /> Authenticating...
-                    </span>
-                  ) : (
-                    <>
-                      <span>Sign In to Workspace</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
+                  label={isLoading ? 'Authenticating...' : 'Sign In to Workspace'}
+                  className="mt-2"
+                />
               </form>
             )}
 
@@ -352,14 +344,13 @@ export const LoginPage: React.FC = () => {
                   disabled={isVerifying}
                 />
 
-                <button
+                <GlassAiButton
                   type="button"
+                  fullWidth
                   onClick={() => handleVerifyOtp()}
                   disabled={isVerifying}
-                  className="w-full py-2.5 rounded-xl bg-[#C7FF4A] hover:bg-[#b8f53a] text-[#050505] font-bold text-xs transition-all cursor-pointer"
-                >
-                  {isVerifying ? 'Verifying...' : 'Verify & Enter Workspace'}
-                </button>
+                  label={isVerifying ? 'Verifying...' : 'Verify & Enter Workspace'}
+                />
 
                 <div className="flex items-center justify-between text-xs text-[#A1A1AA] pt-2 border-t border-[#262626]">
                   <button
@@ -383,6 +374,8 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+            )}
+              </>
             )}
 
             <div className="mt-6 pt-4 border-t border-[#262626] text-center text-xs text-[#A1A1AA] font-mono">

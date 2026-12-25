@@ -15,13 +15,17 @@ import {
   Sparkles,
   Volume2,
   X,
+  ShieldCheck,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { demoStore } from '../services/demoStore';
 import { supabaseService } from '../services/supabaseService';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export const MessagesPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, authMode } = useAuth();
+  const isSafeguardedSandbox = !user || authMode !== 'supabase' || !isSupabaseConfigured;
   const state = demoStore.getState();
 
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -352,40 +356,64 @@ export const MessagesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Message Input Box */}
-                <form
-                  onSubmit={handleSendMessage}
-                  className="p-3 border-t border-[#262626] flex items-center gap-2 bg-[#0C0C0C]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setShowCodeComposer(!showCodeComposer)}
-                    className={`p-2.5 rounded-xl border transition-colors shrink-0 ${
-                      showCodeComposer
-                        ? 'bg-[#C7FF4A] text-black border-[#C7FF4A]'
-                        : 'bg-[#141414] border-[#262626] text-[#A1A1AA] hover:text-white'
-                    }`}
-                    title="Attach Code Snippet"
+                {/* ASIP Safeguarding Lock in Sandbox / Message Input Box in Authenticated Supabase Mode */}
+                {isSafeguardedSandbox ? (
+                  <div className="p-4 border-t border-emerald-500/30 bg-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-xs">
+                      <Lock className="w-4 h-4 text-[#a5f3a8] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-[#f0fdf4] flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#a5f3a8]" />
+                          Unmoderated Direct Messaging Locked (ASIP Demo Mode)
+                        </p>
+                        <p className="text-[11px] text-[#cce7d4] mt-0.5">
+                          In sandbox/ASIP mode, direct messaging is locked so guidance flows through Facilitator
+                          Moderation. Verified 2FA Supabase users can message directly.
+                        </p>
+                      </div>
+                    </div>
+                    <Link
+                      to="/asip?phase=phase2"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-[#07110b] text-xs font-bold shrink-0 transition-colors"
+                    >
+                      Go to Phase 2 Moderated Requests
+                    </Link>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleSendMessage}
+                    className="p-3 border-t border-[#262626] flex items-center gap-2 bg-[#0C0C0C]"
                   >
-                    <Code2 className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowCodeComposer(!showCodeComposer)}
+                      className={`p-2.5 rounded-xl border transition-colors shrink-0 ${
+                        showCodeComposer
+                          ? 'bg-[#C7FF4A] text-black border-[#C7FF4A]'
+                          : 'bg-[#141414] border-[#262626] text-[#A1A1AA] hover:text-white'
+                      }`}
+                      title="Attach Code Snippet"
+                    >
+                      <Code2 className="w-4 h-4" />
+                    </button>
 
-                      <input
-                        type="text"
-                        value={inputText}
-                        onChange={(e) => setInputText(e.target.value)}
-                        placeholder="Write a direct message or attach a code snippet..."
-                        className="flex-1 min-w-0 px-4 py-2.5 text-xs surface-inset rounded-xl focus:outline-none focus:border-[#C7FF4A] placeholder-[#71717A]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!inputText.trim()}
-                        aria-label="Send message"
-                        className="p-2.5 bg-[#C7FF4A] text-[#09090B] rounded-xl hover:bg-[#d2ff6e] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
-                      >
-                        <Send className="w-4 h-4" />
-                      </button>
-                </form>
+                        <input
+                          type="text"
+                          value={inputText}
+                          onChange={(e) => setInputText(e.target.value)}
+                          placeholder="Write a direct message or attach a code snippet..."
+                          className="flex-1 min-w-0 px-4 py-2.5 text-xs surface-inset rounded-xl focus:outline-none focus:border-[#C7FF4A] placeholder-[#71717A]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!inputText.trim()}
+                          aria-label="Send message"
+                          className="p-2.5 bg-[#C7FF4A] text-[#09090B] rounded-xl hover:bg-[#d2ff6e] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Send className="w-4 h-4" />
+                        </button>
+                  </form>
+                )}
               </>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#71717A] text-xs">

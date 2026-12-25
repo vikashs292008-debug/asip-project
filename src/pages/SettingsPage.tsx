@@ -23,6 +23,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { backendApi } from '../services/apiClient';
 import { demoStore } from '../services/demoStore';
 import { useTheme } from '../context/ThemeContext';
+import { BackgroundQualitySelector } from '../components/common/BackgroundQualitySelector';
 
 interface ApiStatus {
   status: 'idle' | 'checking' | 'ok' | 'error' | 'partial';
@@ -78,7 +79,7 @@ export const SettingsPage: React.FC = () => {
     e.preventDefault();
     if (user) {
       demoStore.saveUserPreferences(user.id, {
-        theme,
+        theme: theme === 'light' ? 'light' : 'dark',
         profile_visibility: visibility,
         email_notifications: emailNotifs,
         session_reminders: sessionReminders,
@@ -205,6 +206,11 @@ export const SettingsPage: React.FC = () => {
             <span>Preferences saved successfully!</span>
           </div>
         )}
+
+        {/* Living 3D Forest Quality Mode */}
+        <div className="bg-[#0C0C0C] rounded-2xl border border-[#262626] p-6 shadow-xl">
+          <BackgroundQualitySelector />
+        </div>
 
         {/* Service Diagnostics Panel */}
         <div className="bg-[#0C0C0C] rounded-2xl border border-[#262626] p-6 shadow-xl space-y-5">

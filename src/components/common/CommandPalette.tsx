@@ -77,6 +77,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     role === 'admin' ? '/admin/dashboard' : role === 'mentor' ? '/mentor/dashboard' : '/student/dashboard';
 
   const coreModules = [
+    { label: 'ASIP Task 3 Prototype — Monthly Digest, Moderation & Resources', path: '/asip', icon: Sparkles, roles: ['student', 'mentor', 'admin'] },
     { label: 'Overview — Personalized Dashboard', path: overviewPath, icon: LayoutDashboard, roles: ['student', 'mentor', 'admin'] },
     { label: 'Mentorship Hub — Discovery, Booking & Sessions', path: '/mentorship', icon: Users, roles: ['student', 'mentor', 'admin'] },
     { label: 'Career Growth Hub — Growth Intelligence, Roadmap & Jobs', path: '/career', icon: Compass, roles: ['student', 'mentor', 'admin'] },
@@ -148,7 +149,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search modules, Atria mentors, opportunities, discussions..."
+            placeholder="Search DreamConnect modules, ASIP phases, mentors, opportunities..."
             className="w-full text-sm bg-transparent focus:outline-none placeholder-[#71717A]"
           />
           <kbd className="hidden sm:inline-block text-[10px] font-mono font-semibold text-[#A1A1AA] surface-panel rounded px-1.5 py-0.5">

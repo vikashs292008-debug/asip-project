@@ -39,6 +39,7 @@ interface NavItem {
 const STANDALONE_PATHS = ['/', '/landing', '/login', '/signup', '/forgot-password'];
 
 const ROUTE_TITLES: Record<string, string> = {
+  '/asip': 'ASIP Task 3 Prototype — Safeguarding Network',
   '/student/dashboard': 'Personalized Overview',
   '/mentor/dashboard': 'Mentor Overview',
   '/admin/dashboard': 'Institutional Overview',
@@ -129,6 +130,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const coreModules: NavItem[] = useMemo(
     () => [
       {
+        id: 'asip',
+        label: 'ASIP Prototype',
+        shortLabel: 'ASIP',
+        path: '/asip',
+        icon: Sparkles,
+        matchPrefixes: ['/asip'],
+      },
+      {
         id: 'overview',
         label: 'Overview',
         shortLabel: 'Home',
@@ -204,7 +213,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const pageTitle =
     ROUTE_TITLES[location.pathname] ||
     coreModules.find((m) => m.matchPrefixes.some((p) => location.pathname.startsWith(p)))?.label ||
-    'Atria Community 2.0';
+    'DreamConnect';
 
   const roleBadgeLabel =
     role === 'admin' ? 'Administrator' : role === 'mentor' ? 'Verified Mentor' : user ? 'Student' : 'Guest';
@@ -213,7 +222,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     mod.matchPrefixes.some((p) => location.pathname === p || location.pathname.startsWith(p + '/'));
 
   const renderSidebarContent = (isMobile = false) => (
-    <div className="flex flex-col h-full app-canvas border-r border-white/[0.08]">
+    <div className="flex flex-col h-full glass-panel border-y-0 border-l-0 border-r border-[var(--border-hairline)]">
       {/* Brand Header */}
       <div className="h-14 px-3.5 flex items-center justify-between border-b border-white/[0.08] shrink-0">
         <Link to={user ? dashboardPath : '/'} className="flex items-center gap-2.5 min-w-0">
@@ -222,8 +231,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
-              <div className="text-[13px] font-bold tracking-tight truncate font-display">Atria Community</div>
-              <div className="text-[10px] font-mono text-zinc-400 truncate">v2.0 • Connect. Learn. Grow.</div>
+              <div className="text-[13px] font-bold tracking-tight truncate font-display">DreamConnect</div>
+              <div className="text-[10px] font-mono text-zinc-400 truncate">Where Connections Grow</div>
             </div>
           )}
         </Link>
@@ -352,7 +361,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   );
 
   return (
-    <div className="min-h-screen flex app-canvas overflow-x-clip">
+    <div className="min-h-dvh flex app-canvas overflow-x-clip">
       <CommandPalette isOpen={isCommandOpen} onClose={() => setIsCommandOpen(false)} />
 
       {/* Desktop Collapsible Sidebar (fixed to viewport so it never moves on page scroll) */}
@@ -420,7 +429,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <Search className="w-4 h-4" />
             </button>
 
-            <ThemeToggle />
+            <ThemeToggle variant="segmented" />
 
             {user ? (
               <>

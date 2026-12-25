@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { BackgroundQualityProvider } from './context/BackgroundQualityContext';
 import { AppShell } from './components/layout/AppShell';
 import { Footer } from './components/layout/Footer';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -15,6 +16,12 @@ import { SignupPage } from './pages/auth/SignupPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 
 // Lazy-loaded Route Bundles (Code Splitting for fast low-end & mobile load)
+const GlobalForestBackground = lazy(() =>
+  import('./components/nature/GlobalForestBackground').then((m) => ({ default: m.GlobalForestBackground }))
+);
+const AsipPrototypePage = lazy(() =>
+  import('./pages/AsipPrototypePage').then((m) => ({ default: m.AsipPrototypePage }))
+);
 const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard').then((m) => ({ default: m.StudentDashboard })));
 const MentorDashboard = lazy(() => import('./pages/mentor/MentorDashboard').then((m) => ({ default: m.MentorDashboard })));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
@@ -55,16 +62,25 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
-        <AuthProvider>
-          <ToastProvider>
-            <Router>
-              <AppShell>
-                <main className="flex-1">
-                  <Suspense fallback={<RouteSkeleton />}>
-                    <Routes>
-                      {/* Public Entry & Authentication */}
-                      <Route path="/" element={<LandingPage />} />
-                      <Route path="/landing" element={<Navigate to="/" replace />} />
+        <BackgroundQualityProvider>
+          <Suspense fallback={null}>
+            <GlobalForestBackground />
+          </Suspense>
+          <div className="relative z-10 min-h-dvh flex flex-col">
+            <AuthProvider>
+              <ToastProvider>
+                <Router basename={import.meta.env.BASE_URL}>
+                  <AppShell>
+                    <main className="flex-1">
+                      <Suspense fallback={<RouteSkeleton />}>
+                        <Routes>
+                          {/* Public Entry & Authentication */}
+                          <Route path="/" element={<LandingPage />} />
+                          <Route path="/landing" element={<Navigate to="/" replace />} />
+                          <Route path="/asip" element={<AsipPrototypePage />} />
+                          <Route path="/asip/digest" element={<Navigate to="/asip?phase=phase1" replace />} />
+                          <Route path="/asip/moderation" element={<Navigate to="/asip?phase=phase2" replace />} />
+                          <Route path="/asip/resources" element={<Navigate to="/asip?phase=phase3" replace />} />
                       <Route path="/about" element={<Navigate to="/" replace />} />
                       <Route path="/features" element={<Navigate to="/" replace />} />
                       <Route path="/login" element={<LoginPage />} />
@@ -171,7 +187,9 @@ export function App() {
             </Router>
           </ToastProvider>
         </AuthProvider>
-      </ThemeProvider>
+      </div>
+    </BackgroundQualityProvider>
+    </ThemeProvider>
     </MotionConfig>
   );
 }

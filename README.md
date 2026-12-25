@@ -1,47 +1,39 @@
-# ATRIA COMMUNITY 2.0
+# DreamConnect — Where Connections Grow
 
-**Tagline:** *Connect. Learn. Grow. Achieve.*
+**ASIP Task 3 Educational Prototype — Safeguarding-First Alumni & Mentor Network**  
+**Team:** TECH VORTEX • **Institution:** Atria Institute of Technology • **Challenge Partner:** Dream a Dream
 
-An intelligent alumni mentorship, career growth, collaboration, and institutional coordination ecosystem built for Atria Institute of Technology.
-
----
-
-## Six Core Modules
-
-1. **Personalized Overview** (`/student/dashboard`, `/mentor/dashboard`, `/admin/dashboard`) — Role-specific command workspace with live priorities, upcoming sessions, moderation queues, and institutional metrics.
-2. **Intelligent Mentorship Hub** (`/mentorship`) — Explainable deterministic mentor matching, search & industry filters, conflict-free session booking, session agendas/notes, mentor-assigned action plans, and reverse skill exchange.
-3. **Career Growth Hub & Flagship *Atria Growth Intelligence*** (`/career`) — Connected career journey (`Profile -> Goal -> Skill-Gap Analysis -> Explainable Match -> Session -> Action Plan -> Timeline -> Outcome`), Career GPS roadmap, Jobs & Alumni Referrals CRM, Resume ATS & XYZ bullet clinic, Mock Interview Arena, and Execution Studio.
-4. **Professional Community** (`/community`) — Structured technical discussions, career Q&A / Doubt Box, topic rooms, alumni stories, campus directory, and content reporting/moderation.
-5. **Collaboration & Events** (`/collaboration`) — Student capstone showcase, study & hackathon squads, startup pitches, workshops/networking events, and placement drives.
-6. **Communication Center** (`/messages`) — Real-time direct messaging (Supabase Realtime) and role-aware notification center.
+> **Educational prototype disclaimer:** *Educational prototype. All people, opportunities, questions and responses are fictional.*  
+> This repository is completely isolated from any prior production Supabase database, email service, or deployment. No real personal data, real emails, OTPs, or external database writes occur during evaluation.
 
 ---
 
-## Tech Stack & Architecture
+## Highlights & Architecture
 
-- **Frontend**: React 19, TypeScript, Tailwind CSS v4 (Dual Light + Dark Studio Theme), React Router v7 (lazy code-split routes), Recharts, Framer Motion (`reducedMotion="user"`), Three.js (lazy-loaded hero backdrop).
-- **Backend & Auth**: Supabase Auth (PostgreSQL + RLS + Storage) + Unified Node Serverless Core (`server/atriaBackend.mjs` exposed via `api/*.js` on Vercel and `vite.config.ts` locally).
+1. **Nature-Inspired Day & Night UI (`Day Mode` / `Night Mode`)**:
+   - **Day Mode:** Soft sunrise gradient, moving atmospheric clouds, layered green mountains, gentle sunlight, and floating leaves.
+   - **Night Mode:** Animated aurora ribbons, crescent moon, stars, subtle floating fireflies, and emerald highlights.
+   - Respects `prefers-reduced-motion` and provides lightweight static fallbacks.
 
-## Quick Local Development
+2. **Mandatory 3-Phase ASIP Prototype (`/asip`)**:
+   - **Phase 1 — Monthly Digest (Shown First):** Facilitators draft, preview, edit, toggle field visibility, add fictional opportunities, publish, or archive editions across 8 curated categories. Unpublished drafts remain invisible to young people and alumni.
+   - **Phase 2 — Moderated Help Requests:** Double-gated safeguarding pipeline (`Young Person Submit -> Pending Facilitator Review -> Facilitator Redact & Assign -> Mentor Draft -> Facilitator Review -> Approved Delivery -> Follow-up -> Closed`). Mentors never see pending/rejected requests or unassigned threads; young people never see unapproved mentor drafts; direct unmoderated chat & 1:1 booking are locked during ASIP prototype mode.
+   - **Phase 3 — Trusted Resources & Follow-up:** Vetted resource library across 8 categories (pending suggestions stay hidden until Facilitator approval) linked directly to help requests, follow-up timelines, helpfulness feedback, reopening, and Facilitator-controlled closure.
+
+3. **Zero-Friction Role Switching & Persistence**:
+   - One-click role switchers (`Continue as Young Person`, `Continue as Alumni / Mentor`, `Continue as Facilitator`), plus a confirmation-guarded **Reset Demo** button.
+   - All changes persist across page refreshes in isolated browser `localStorage` (`dreamconnect_asip_prototype_v1`).
+
+---
+
+## Local Setup & Commands
 
 ```bash
-cp .env.example .env
-# Populate VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, and optional server keys
 npm install
-npm run dev
+npm run dev       # Start local prototype server
+npm run build     # Type-check & production Vite build
+npm run lint      # Static analysis via oxlint
+npm run test:run  # Run Vitest unit & 20-scenario ASIP verification suite
 ```
 
-## Verification Commands
-
-```bash
-npm run build
-npm run lint
-npm run test:run
-```
-
-## Documentation
-
-- [Audit & Consolidation Report](docs/AUDIT_AND_CONSOLIDATION_REPORT.md)
-- [Database Architecture, ER Diagram & RLS Runbook](docs/DATABASE_ARCHITECTURE.md)
-- [Serverless API Reference](docs/API_REFERENCE.md)
-- [Competition Demo & Deployment Guide](docs/COMPETITION_DEMO_GUIDE.md)
+See [ASIP_TASK_3_EVIDENCE/README.md](ASIP_TASK_3_EVIDENCE/README.md) for full handover documentation, safeguarding architecture, demo script, test results, and captured workflow screenshots.
