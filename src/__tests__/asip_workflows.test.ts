@@ -60,6 +60,7 @@ describe('ASIP Task 3 Safeguarding & Workflow Verification (20 Scenarios)', () =
     expect(asipStore.getRequestsForRole('mentor', 'asip-mentor-02').some((r) => r.id === req.id)).toBe(false);
 
     // 7. Facilitator approves, redacts sensitive details, and assigns verified Mentor 1
+    asipStore.setActiveRole('facilitator');
     asipStore.facilitatorReviewRequest(req.id, {
       decision: 'approve_assign',
       sanitizedQuestion: 'How do I calmly explain a bug fix from my college team project during my first interview?',
@@ -92,11 +93,14 @@ describe('ASIP Task 3 Safeguarding & Workflow Verification (20 Scenarios)', () =
       consentAccepted: true,
       voluntaryConfirmed: true,
     });
+    asipStore.setActiveRole('facilitator');
     asipStore.facilitatorReviewRequest(request!.id, {
       decision: 'approve_assign',
+      sanitizedQuestion: 'How can a student safely start contributing to open-source documentation?',
       assignedMentorId: 'asip-mentor-01',
     });
 
+    asipStore.setActiveRole('mentor', 'asip-mentor-01');
     // 10. Mentor submits guidance
     const mentorRes = asipStore.submitMentorGuidance(request!.id, 'asip-mentor-01', {
       draftResponse: 'Start with documentation fixes, reproduce one small bug locally, and read CONTRIBUTING notes carefully.',
@@ -170,6 +174,7 @@ describe('ASIP Task 3 Safeguarding & Workflow Verification (20 Scenarios)', () =
       voluntaryConfirmed: true,
     });
 
+    asipStore.setActiveRole('facilitator');
     asipStore.facilitatorReviewRequest(request!.id, {
       decision: 'reject',
       note: 'Outside the educational prototype scope.',
