@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useCall } from '../../context/CallContext';
 import { demoStore } from '../../services/demoStore';
 import { CommandPalette } from '../common/CommandPalette';
 import { ThemeToggle } from '../common/ThemeToggle';
@@ -62,6 +63,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, profile, role, authMode, signOut } = useAuth();
+  const { notificationPermission, requestNotificationPermission } = useCall();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -442,6 +444,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
 
             <ThemeToggle variant="segmented" />
+
+            {user && notificationPermission === 'default' && (
+              <button
+                type="button"
+                onClick={() => void requestNotificationPermission()}
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-semibold text-[#a5f3a8] hover:bg-emerald-500/25 cursor-pointer"
+                title="Allow browser notifications so calls ring even when browsing other tabs"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Enable Call Alerts</span>
+              </button>
+            )}
 
             {user ? (
               <>

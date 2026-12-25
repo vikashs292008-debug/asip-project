@@ -147,12 +147,47 @@ ON public.notifications FOR INSERT
 TO authenticated
 WITH CHECK (auth.uid() IS NOT NULL);
 
+-- 4c. Persistent Call Invites (lets offline / returning users answer active calls or see missed calls)
+CREATE TABLE IF NOT EXISTS public.call_invites (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    room_id TEXT NOT NULL,
+    caller_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    callee_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL DEFAULT 'video' CHECK (mode IN ('audio', 'video')),
+    status TEXT NOT NULL DEFAULT 'ringing' CHECK (status IN ('ringing', 'accepted', 'declined', 'ended', 'missed')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_call_invites_callee_status ON public.call_invites(callee_id, status, created_at DESC);
+
+ALTER TABLE public.call_invites ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Call participants can view call invites" ON public.call_invites;
+CREATE POLICY "Call participants can view call invites"
+ON public.call_invites FOR SELECT
+TO authenticated
+USING (caller_id = auth.uid() OR callee_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "Callers can create call invites" ON public.call_invites;
+CREATE POLICY "Callers can create call invites"
+ON public.call_invites FOR INSERT
+TO authenticated
+WITH CHECK (caller_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "Call participants can update call invites" ON public.call_invites;
+CREATE POLICY "Call participants can update call invites"
+ON public.call_invites FOR UPDATE
+TO authenticated
+USING (caller_id = auth.uid() OR callee_id = auth.uid() OR public.is_admin())
+WITH CHECK (caller_id = auth.uid() OR callee_id = auth.uid() OR public.is_admin());
+
 -- 5. Ensure Realtime broadcasts INSERT/UPDATE/DELETE changes cleanly
 DO $$
 DECLARE
     tbl TEXT;
 BEGIN
-    FOREACH tbl IN ARRAY ARRAY['profiles', 'mentor_profiles', 'conversations', 'messages', 'notifications', 'user_connections']
+    FOREACH tbl IN ARRAY ARRAY['profiles', 'mentor_profiles', 'conversations', 'messages', 'notifications', 'user_connections', 'call_invites']
     LOOP
         IF to_regclass('public.' || tbl) IS NOT NULL THEN
             BEGIN

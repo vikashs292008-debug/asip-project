@@ -181,6 +181,13 @@ export const NotificationsPage: React.FC = () => {
                             </Link>
                           );
                         })()
+                      ) : n.related_entity_type === 'call' ? (
+                        <Link
+                          to="/messages"
+                          className="px-3 py-1 rounded-lg text-xs font-bold bg-[#22c55e] text-[#07110b] hover:bg-[#16a34a]"
+                        >
+                          Open Chat / Call Back
+                        </Link>
                       ) : n.type.includes('session') ? (
                         <Link
                           to="/mentorship?tab=sessions"

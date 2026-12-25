@@ -963,6 +963,68 @@ class SupabaseService {
     }
   }
 
+  public async createCallInvite(params: {
+    id: string;
+    room_id: string;
+    caller_id: string;
+    callee_id: string;
+    mode: 'audio' | 'video';
+  }): Promise<boolean> {
+    if (!isSupabaseConfigured || !isValidUuid(params.caller_id) || !isValidUuid(params.callee_id)) {
+      return false;
+    }
+    try {
+      const { error } = await supabase.from('call_invites').upsert({
+        id: params.id,
+        room_id: params.room_id,
+        caller_id: params.caller_id,
+        callee_id: params.callee_id,
+        mode: params.mode,
+        status: 'ringing',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      return !error;
+    } catch {
+      return false;
+    }
+  }
+
+  public async updateCallInviteStatus(
+    callId: string,
+    status: 'ringing' | 'accepted' | 'declined' | 'ended' | 'missed'
+  ): Promise<boolean> {
+    if (!isSupabaseConfigured || !isValidUuid(callId)) return false;
+    try {
+      const { error } = await supabase
+        .from('call_invites')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', callId);
+      return !error;
+    } catch {
+      return false;
+    }
+  }
+
+  public async getPendingCallInvitesForUser(userId: string): Promise<any[]> {
+    if (!isSupabaseConfigured || !isValidUuid(userId)) return [];
+    try {
+      const threeMinutesAgo = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+      const { data, error } = await supabase
+        .from('call_invites')
+        .select('*')
+        .eq('callee_id', userId)
+        .eq('status', 'ringing')
+        .gte('created_at', threeMinutesAgo)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (error) return [];
+      return data || [];
+    } catch {
+      return [];
+    }
+  }
+
   public async getConversationsForUser(userId: string): Promise<Conversation[]> {
     if (!isSupabaseConfigured || !isValidUuid(userId)) return [];
     try {

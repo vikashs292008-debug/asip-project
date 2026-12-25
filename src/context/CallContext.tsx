@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { demoStore } from '../services/demoStore';
+import { supabaseService } from '../services/supabaseService';
+import { backendApi } from '../services/apiClient';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import type { Profile } from '../types/database';
@@ -13,6 +15,7 @@ export interface CallPeer {
   full_name: string;
   avatar_path?: string;
   headline?: string;
+  email?: string;
 }
 
 interface ActiveCallState {
@@ -33,7 +36,12 @@ interface CallContextValue {
   isScreenSharing: boolean;
   mediaNotice: string | null;
   elapsedSeconds: number;
-  startCall: (peer: Pick<Profile, 'id' | 'full_name' | 'avatar_path' | 'headline'>, mode?: CallMode) => Promise<void>;
+  notificationPermission: NotificationPermission | 'unsupported';
+  requestNotificationPermission: () => Promise<NotificationPermission | 'unsupported'>;
+  startCall: (
+    peer: Pick<Profile, 'id' | 'full_name' | 'avatar_path' | 'headline' | 'email'>,
+    mode?: CallMode
+  ) => Promise<void>;
   acceptIncomingCall: (overrideMode?: CallMode) => Promise<void>;
   declineIncomingCall: () => void;
   endCall: (notifyPeer?: boolean) => void;
@@ -51,6 +59,44 @@ const RTC_CONFIG: RTCConfiguration = {
   ],
 };
 
+function escapeHtml(raw: string): string {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function playGentleRingTone() {
+  if (typeof window === 'undefined') return;
+  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    const ctx = new AudioCtx();
+    const playTone = (freq: number, start: number, dur: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.08, start + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur);
+    };
+    const now = ctx.currentTime;
+    playTone(659.25, now, 0.28);
+    playTone(880, now + 0.3, 0.36);
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 900);
+  } catch {
+    // Autoplay blocked before user gesture
+  }
+}
+
 export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, profile, authMode } = useAuth();
   const toast = useToast();
@@ -63,12 +109,17 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => (typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported')
+  );
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const roomChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const callStateRef = useRef<ActiveCallState | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+  const heartbeatRef = useRef<number | null>(null);
+  const handledUrlCallRef = useRef<string | null>(null);
 
   useEffect(() => {
     callStateRef.current = callState;
@@ -77,6 +128,59 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     localStreamRef.current = localStream;
   }, [localStream]);
+
+  const requestNotificationPermission = useCallback(async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotificationPermission('unsupported');
+      return 'unsupported' as const;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      setNotificationPermission(perm);
+      return perm;
+    } catch {
+      return notificationPermission;
+    }
+  }, [notificationPermission]);
+
+  const fireIncomingDesktopAlert = useCallback(
+    (callerName: string, mode: CallMode, callId: string) => {
+      if (typeof window === 'undefined' || !('Notification' in window)) return;
+      if (Notification.permission !== 'granted') return;
+      try {
+        const notif = new Notification(
+          `Incoming DreamConnect ${mode === 'audio' ? 'Voice' : 'Video'} Call`,
+          {
+            body: `${callerName} is calling you now. Click to answer.`,
+            tag: `dreamconnect-call-${callId}`,
+            requireInteraction: true,
+          }
+        );
+        notif.onclick = () => {
+          window.focus();
+          notif.close();
+        };
+      } catch {
+        // Ignore browser notification failure
+      }
+    },
+    []
+  );
+
+  // Audible chime + tab title alert while ringing
+  useEffect(() => {
+    if (callState?.status !== 'ringing') return;
+    const origTitle = document.title;
+    playGentleRingTone();
+    document.title = `📞 Incoming Call from ${callState.peer.full_name} — DreamConnect`;
+    const toneInterval = window.setInterval(() => {
+      playGentleRingTone();
+    }, 2600);
+    return () => {
+      window.clearInterval(toneInterval);
+      document.title = origTitle;
+    };
+  }, [callState?.peer.full_name, callState?.status]);
 
   // Timer during connected call
   useEffect(() => {
@@ -90,7 +194,15 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.clearInterval(timer);
   }, [callState?.status]);
 
+  const clearHeartbeat = useCallback(() => {
+    if (heartbeatRef.current) {
+      window.clearInterval(heartbeatRef.current);
+      heartbeatRef.current = null;
+    }
+  }, []);
+
   const cleanupCallResources = useCallback(() => {
+    clearHeartbeat();
     if (pcRef.current) {
       try {
         pcRef.current.onicecandidate = null;
@@ -129,7 +241,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsCameraOff(false);
     setIsScreenSharing(false);
     setMediaNotice(null);
-  }, []);
+  }, [clearHeartbeat]);
 
   const sendUserSignal = useCallback(
     async (targetUserId: string, event: string, payload: Record<string, any>) => {
@@ -157,18 +269,22 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const endCall = useCallback(
     (notifyPeer = true) => {
       const current = callStateRef.current;
-      if (notifyPeer && current) {
-        if (roomChannelRef.current) {
-          void roomChannelRef.current.send({
-            type: 'broadcast',
-            event: 'hangup',
-            payload: { callId: current.callId, from: user?.id },
+      if (current) {
+        const nextDbStatus = current.status === 'connected' ? 'ended' : 'missed';
+        void supabaseService.updateCallInviteStatus(current.callId, nextDbStatus);
+        if (notifyPeer) {
+          if (roomChannelRef.current) {
+            void roomChannelRef.current.send({
+              type: 'broadcast',
+              event: 'hangup',
+              payload: { callId: current.callId, from: user?.id },
+            });
+          }
+          void sendUserSignal(current.peer.id, 'call-ended', {
+            callId: current.callId,
+            from: user?.id,
           });
         }
-        void sendUserSignal(current.peer.id, 'call-ended', {
-          callId: current.callId,
-          from: user?.id,
-        });
       }
       cleanupCallResources();
       setCallState(null);
@@ -216,7 +332,6 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
           pc.addTrack(track, stream);
         });
       } else {
-        // Ensure SDP negotiation succeeds even in listen-only mode
         pc.addTransceiver('audio', { direction: 'recvonly' });
         pc.addTransceiver('video', { direction: 'recvonly' });
       }
@@ -244,6 +359,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
+          clearHeartbeat();
           setCallState((prev) => (prev ? { ...prev, status: 'connected' } : prev));
         }
       };
@@ -251,7 +367,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
       pcRef.current = pc;
       return pc;
     },
-    [user?.id]
+    [clearHeartbeat, user?.id]
   );
 
   const subscribeToRoomSignaling = useCallback(
@@ -264,6 +380,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
       roomChannel
         .on('broadcast', { event: 'peer-joined' }, async () => {
           if (!isCaller || !pcRef.current) return;
+          clearHeartbeat();
           try {
             const offer = await pcRef.current.createOffer();
             await pcRef.current.setLocalDescription(offer);
@@ -298,6 +415,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
         })
         .on('broadcast', { event: 'sdp-answer' }, async ({ payload }) => {
           if (!payload || payload.callId !== callId || !pcRef.current) return;
+          clearHeartbeat();
           try {
             await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
             for (const cand of pendingIceRef.current) {
@@ -326,31 +444,96 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
       roomChannelRef.current = roomChannel;
       return roomChannel;
     },
-    [endCall, toast, user?.id]
+    [clearHeartbeat, endCall, toast, user?.id]
   );
 
-  // Listen for incoming calls on the signed-in user's personal signal channel
+  // Helper to populate incoming ring screen cleanly (from Broadcast, Postgres `call_invites`, or URL link)
+  const triggerIncomingRing = useCallback(
+    (params: {
+      callId: string;
+      roomId: string;
+      mode: CallMode;
+      callerId: string;
+      callerName?: string;
+      callerAvatar?: string;
+      callerHeadline?: string;
+    }) => {
+      if (callStateRef.current) return;
+      const storedCaller = demoStore.getProfile(params.callerId);
+      const callerName = params.callerName || storedCaller?.full_name || 'DreamConnect Member';
+      setCallState({
+        callId: params.callId,
+        roomId: params.roomId,
+        mode: params.mode,
+        status: 'ringing',
+        peer: {
+          id: params.callerId,
+          full_name: callerName,
+          avatar_path: params.callerAvatar || storedCaller?.avatar_path,
+          headline: params.callerHeadline || storedCaller?.headline,
+        },
+        isCaller: false,
+      });
+      fireIncomingDesktopAlert(callerName, params.mode, params.callId);
+    },
+    [fireIncomingDesktopAlert]
+  );
+
+  // Check active `call_invites` in Postgres & deep link (?answerCall=...) when user opens or returns to website
+  const checkActivePendingCalls = useCallback(async () => {
+    if (!user?.id || !isSupabaseConfigured || authMode !== 'supabase') return;
+    if (callStateRef.current) return;
+
+    if (typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+      const ansCallId = qs.get('answerCall');
+      const callerId = qs.get('caller');
+      const roomId = qs.get('room');
+      const mode = qs.get('mode') === 'audio' ? 'audio' : 'video';
+      if (ansCallId && callerId && roomId && handledUrlCallRef.current !== ansCallId) {
+        handledUrlCallRef.current = ansCallId;
+        triggerIncomingRing({ callId: ansCallId, roomId, mode, callerId });
+        return;
+      }
+    }
+
+    const activeInvites = await supabaseService.getPendingCallInvitesForUser(user.id);
+    if (activeInvites.length > 0 && !callStateRef.current) {
+      const inv = activeInvites[0];
+      triggerIncomingRing({
+        callId: inv.id,
+        roomId: inv.room_id,
+        mode: inv.mode === 'audio' ? 'audio' : 'video',
+        callerId: inv.caller_id,
+      });
+    }
+  }, [authMode, triggerIncomingRing, user?.id]);
+
+  // Listen for incoming calls via Realtime Broadcast + Postgres `call_invites` + focus checks
   useEffect(() => {
     if (!user?.id || !isSupabaseConfigured || authMode !== 'supabase') return;
+
+    void checkActivePendingCalls();
+
+    const handleFocus = () => {
+      void checkActivePendingCalls();
+    };
+    window.addEventListener('focus', handleFocus);
 
     const myChannel = supabase
       .channel(`dreamconnect_call_${user.id}`, {
         config: { broadcast: { self: false } },
       })
       .on('broadcast', { event: 'call-invite' }, ({ payload }) => {
-        if (!payload || callStateRef.current) return;
-        setCallState({
+        if (!payload) return;
+        triggerIncomingRing({
           callId: payload.callId,
           roomId: payload.roomId,
           mode: payload.mode === 'audio' ? 'audio' : 'video',
-          status: 'ringing',
-          peer: {
-            id: payload.from,
-            full_name: payload.callerName || 'DreamConnect Member',
-            avatar_path: payload.callerAvatar,
-            headline: payload.callerHeadline,
-          },
-          isCaller: false,
+          callerId: payload.from,
+          callerName: payload.callerName,
+          callerAvatar: payload.callerAvatar,
+          callerHeadline: payload.callerHeadline,
         });
       })
       .on('broadcast', { event: 'call-ended' }, ({ payload }) => {
@@ -367,15 +550,41 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
           endCall(false);
         }
       })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'call_invites' },
+        (payload) => {
+          const row = payload.new as any;
+          if (!row) return;
+          if (row.callee_id === user.id && row.status === 'ringing' && !callStateRef.current) {
+            triggerIncomingRing({
+              callId: row.id,
+              roomId: row.room_id,
+              mode: row.mode === 'audio' ? 'audio' : 'video',
+              callerId: row.caller_id,
+            });
+          } else if (
+            callStateRef.current &&
+            row.id === callStateRef.current.callId &&
+            (row.status === 'ended' || row.status === 'missed' || row.status === 'declined')
+          ) {
+            endCall(false);
+          }
+        }
+      )
       .subscribe();
 
     return () => {
+      window.removeEventListener('focus', handleFocus);
       void supabase.removeChannel(myChannel);
     };
-  }, [authMode, endCall, toast, user?.id]);
+  }, [authMode, checkActivePendingCalls, endCall, toast, triggerIncomingRing, user?.id]);
 
   const startCall = useCallback(
-    async (peer: Pick<Profile, 'id' | 'full_name' | 'avatar_path' | 'headline'>, mode: CallMode = 'video') => {
+    async (
+      peer: Pick<Profile, 'id' | 'full_name' | 'avatar_path' | 'headline' | 'email'>,
+      mode: CallMode = 'video'
+    ) => {
       if (!user) {
         toast.error('Please sign in to call members.');
         return;
@@ -400,9 +609,14 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      if (notificationPermission === 'default') {
+        void requestNotificationPermission();
+      }
+
       const callId = crypto.randomUUID();
       const sortedIds = [user.id, peer.id].sort();
       const roomId = `${sortedIds[0]}_${sortedIds[1]}_${callId.slice(0, 8)}`;
+      const callerName = profile?.full_name || user.email?.split('@')[0] || 'DreamConnect Member';
 
       setCallState({
         callId,
@@ -414,6 +628,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
           full_name: peer.full_name,
           avatar_path: peer.avatar_path,
           headline: peer.headline,
+          email: peer.email,
         },
         isCaller: true,
       });
@@ -436,23 +651,86 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
       }
 
-      await sendUserSignal(peer.id, 'call-invite', {
+      const invitePayload = {
         callId,
         roomId,
         mode,
         from: user.id,
-        callerName: profile?.full_name || user.email?.split('@')[0] || 'DreamConnect Member',
+        callerName,
         callerAvatar: profile?.avatar_path || '',
         callerHeadline: profile?.headline || '',
+      };
+
+      // 1. Persist call invite in Supabase for offline / returning users
+      void supabaseService.createCallInvite({
+        id: callId,
+        room_id: roomId,
+        caller_id: user.id,
+        callee_id: peer.id,
+        mode,
       });
+
+      // 2. Log notification in recipient's DreamConnect bell & Postgres
+      demoStore.addNotification({
+        recipient_id: peer.id,
+        type: 'session_scheduled',
+        title: `Incoming ${mode === 'video' ? 'Video' : 'Voice'} Call from ${callerName}`,
+        body: `Open DreamConnect to answer or call ${callerName} back.`,
+        related_entity_type: 'call',
+        related_entity_id: callId,
+      });
+
+      // 3. Send real-time invite + repeat heartbeat every 4s for 60s so user opening link catches it live
+      await sendUserSignal(peer.id, 'call-invite', invitePayload);
+      clearHeartbeat();
+      let ticks = 0;
+      heartbeatRef.current = window.setInterval(() => {
+        ticks += 1;
+        const cur = callStateRef.current;
+        if (!cur || cur.callId !== callId || cur.status !== 'calling' || ticks > 15) {
+          clearHeartbeat();
+          return;
+        }
+        void sendUserSignal(peer.id, 'call-invite', invitePayload);
+      }, 4000);
+
+      // 4. Send instant Email Call Alert when peer is out of the website
+      const targetEmail = peer.email?.trim();
+      if (targetEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail) && !targetEmail.includes('.archived.')) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://atria-community-in.vercel.app';
+        const answerUrl = `${origin}/messages?answerCall=${encodeURIComponent(callId)}&caller=${encodeURIComponent(
+          user.id
+        )}&room=${encodeURIComponent(roomId)}&mode=${mode}`;
+        void backendApi.sendEmail({
+          to: targetEmail,
+          subject: `${callerName} is calling you on DreamConnect`,
+          html: `
+            <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#07110b;color:#f0fdf4;border:1px solid #22c55e;border-radius:16px;">
+              <h2 style="color:#a5f3a8;margin:0 0 10px;">Incoming DreamConnect ${mode === 'video' ? 'Video' : 'Voice'} Call</h2>
+              <p style="margin:0 0 18px;color:#d1fae5;font-size:14px;">
+                <strong>${escapeHtml(callerName)}</strong> is calling you on DreamConnect right now.
+              </p>
+              <a href="${answerUrl}" style="display:inline-block;padding:12px 22px;background:#22c55e;color:#07110b;font-weight:700;text-decoration:none;border-radius:10px;font-size:14px;">
+                Answer Call on DreamConnect
+              </a>
+              <p style="margin:18px 0 0;font-size:12px;color:#86efac;">
+                If the call already ended before you open the link, you can message or call ${escapeHtml(callerName)} back directly inside DreamConnect.
+              </p>
+            </div>
+          `,
+        });
+      }
     },
     [
       acquireUserMedia,
       authMode,
+      clearHeartbeat,
       createPeerConnection,
+      notificationPermission,
       profile?.avatar_path,
       profile?.full_name,
       profile?.headline,
+      requestNotificationPermission,
       sendUserSignal,
       subscribeToRoomSignaling,
       toast,
@@ -471,6 +749,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsCameraOff(activeMode === 'audio');
 
       setCallState((prev) => (prev ? { ...prev, mode: activeMode, status: 'connected' } : prev));
+      void supabaseService.updateCallInviteStatus(current.callId, 'accepted');
 
       const roomCh = subscribeToRoomSignaling(current.roomId, current.callId, false);
       if (roomCh) {
@@ -497,6 +776,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const declineIncomingCall = useCallback(() => {
     const current = callStateRef.current;
     if (current) {
+      void supabaseService.updateCallInviteStatus(current.callId, 'declined');
       void sendUserSignal(current.peer.id, 'call-declined', {
         callId: current.callId,
         from: user?.id,
@@ -576,6 +856,8 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isScreenSharing,
         mediaNotice,
         elapsedSeconds,
+        notificationPermission,
+        requestNotificationPermission,
         startCall,
         acceptIncomingCall,
         declineIncomingCall,
